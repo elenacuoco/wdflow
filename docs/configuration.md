@@ -554,6 +554,45 @@ default of a library argument or setting of the module the table is named after.
 | `NetworkEventsStreamPad` | `4.0` | s | read beyond those blocks when the stream is rebuilt from the strain |
 | `NetworkEventsStreamMargin` | `2.0` | s | stream kept beyond the searched span and the largest lag |
 
+### `[path_search]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `ms` | `[1024, 512, 256, 128, 64, 32, 16]` | samples | segment lengths M of the LocalCos maps, consecutive powers of 2 |
+| `f_min` | `32.0` | Hz | lower edge of the band searched (the streams' own lower edge, when higher, wins) |
+| `f_max` | `600.0` | Hz | upper edge of the band searched |
+| `whole_rows` | `true` | bool | only the rows entirely inside the band are searched |
+| `pair_rows` | `true` | bool | a tile is two adjacent rows of one segment |
+| `pair_rho` | `0.622` | - | correlation of the quadrature of a row with the next row, in the energy of a two-row tile (measured on white noise); 0: plain sum |
+| `row_leak` | `0.0` | fraction | when > 0, only the rows whose response outside the band is at most this share are searched |
+| `leak_columns` | `16` | count | segments of the basis function whose spectrum gives a row's share outside the band (row_leak; numerical setting) |
+| `penalty` | `4.8` | - | paid by every tile of a path, in units of the tile energy |
+| `switch_cost` | `1.0` | - | paid at every change of M along a path |
+| `rmax` | `2` | count | rows a path may move per segment |
+| `drop_penalties` | `2.0` | - | a previous tile is usable while its path is at most this many penalties below its running maximum |
+| `stat_min` | `4.5` | - | least statistic sqrt(2 Lambda) of a kept path |
+| `p_neighbour` | `0.05` | - | noise probability below which a tile next to a path tile (one row, same segment and M) is kept with the event; 0: none |
+| `norm_s` | `64.0` | s | least length of a chunk of the running row sigma |
+| `norm_tiles` | `512` | count | least columns of a chunk of the running row sigma |
+| `norm_pool` | `true` | bool | the row sigma is the median over both quadratures together |
+| `max_path_tiles` | `4000000` | count | capacity of the trace-back of the paths (numerical setting: bounds memory) |
+
+### `[coherent_paths]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `lag_step` | `1` | samples | step between two delays of the grid (\|delay\| up to the light travel time of the pair) |
+| `phases` | `8` | count | phases of the grid over 2 pi |
+| `stat_floor` | `4.0` | - | least stat_net, the path's significance on the sum with the grid of delays x phases paid |
+| `keep` | `4.0` | - | least coherent ranking rho_c = sqrt(X cc) of a candidate |
+| `overlap_p` | `0.25` | - | noise probability of the cell energy above which a detector holds excess, for overlap; 0: overlap not computed |
+| `denoise` | `true` | bool | the WDF threshold (Donoho-Johnstone seed, hysteresis, 8 neighbours, every M alone) on each detector's maps before the sum |
+| `denoise_network` | `"boxes"` | name | a cell enters the sum when kept in "either" detector, in "both", or ("boxes") when its tile, of any M, overlaps the time-frequency box of a set kept in either detector |
+| `denoise_lo` | `3.0` | - | low level of the hysteresis, cell energy (exponential of mean 1 in noise) |
+| `denoise_seed_offset` | `2.0` | - | seed of the hysteresis: the Donoho-Johnstone level ln N plus this |
+| `denoise_window_s` | `2.0` | s | window of the N coefficients of the Donoho-Johnstone level: N = window x 2 x band |
+| `group_tol_s` | `0.02` | s | two candidates closer than this in time and overlapping in band are one (group_candidates) |
+
 ### `[robust_events.cluster]`
 
 | Key | Default | Unit | Meaning |

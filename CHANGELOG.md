@@ -35,6 +35,24 @@ background by time slides. `whitened_stream` rebuilds a run's whitened
 stream from its strain. Table `[network_events]`;
 `configs/offline_events.toml`.
 
+#### Coherent path search on a pair of detectors
+
+`wdf.analysis.coherent_paths.search_pair` searches two whitened streams for
+paths of tiles through the coherent sum of their LocalCos maps over a grid
+of delays (up to the light travel time) and phases, with time slides of the
+second detector by whole columns. Before the sum, each detector's maps go
+through the WDF threshold (Donoho-Johnstone seed, hysteresis, 8 neighbours,
+every M alone) with the network rule `either`, `both` or `boxes`. Every path
+is measured on both detectors (`E_A`, `E_B`, `X`, `cc`,
+`rho_c = sqrt(X cc)`, `stat_net`, `overlap`, and the same on the kept
+cells); a candidate needs `stat_net >= stat_floor` and `rho_c >= keep`.
+`group_candidates` keeps one per region of time and band.
+`wdf.analysis.path_search` holds the maps (`LocalCosineTransform` with its
+`Quadrature`, the running row sigma `RowSigma` without the masked columns),
+the two-row tile energy and the multi-M path search with its analytic
+significance (`PathLattice`, `LogGammaQ`). Tables `[coherent_paths]` and
+`[path_search]`. The `pipeline` extra needs py4tsa >= 3.5.0.
+
 #### Ridge options
 
 `RidgeMaxDown` (unset by default: no limit) limits the moves down in
