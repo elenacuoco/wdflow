@@ -589,7 +589,7 @@ default of a library argument or setting of the module the table is named after.
 | `denoise` | `true` | bool | the WDF threshold (Donoho-Johnstone seed, hysteresis, 8 neighbours, every M alone) on each detector's maps before the sum |
 | `denoise_network` | `"boxes"` | name | a cell enters the sum when kept in "either" detector, in "both", or ("boxes") when its tile, of any M, overlaps the time-frequency box of a set kept in either detector |
 | `denoise_lo` | `3.0` | - | low level of the hysteresis, cell energy (exponential of mean 1 in noise) |
-| `denoise_seed_offset` | `2.0` | - | seed of the hysteresis: the Donoho-Johnstone level ln N plus this |
+| `denoise_seed_offset` | `0.0` | - | seed of the hysteresis: the Donoho-Johnstone level ln N plus this (0: the universal threshold itself) |
 | `denoise_window_s` | `2.0` | s | window of the N coefficients of the Donoho-Johnstone level: N = window x 2 x band |
 | `group_tol_s` | `0.02` | s | two candidates closer than this in time and overlapping in band are one (group_candidates) |
 

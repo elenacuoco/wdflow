@@ -1,12 +1,10 @@
 name: tutorials
 
 # Executes the notebooks: the docs render them from their committed outputs,
-# so nothing else runs them. Weekly rather than per push: what breaks a
-# notebook is usually a change elsewhere.
+# so nothing else runs them. Run by hand (Actions > tutorials > Run workflow),
+# not on a schedule.
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 jobs:
