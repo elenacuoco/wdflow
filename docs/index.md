@@ -24,6 +24,7 @@ design/online-offline
 design/sparse-coefficients
 design/windows-and-graphs
 design/event-candidates
+design/coherent-paths
 design/sky-localisation
 design/whitening
 design/warm-up

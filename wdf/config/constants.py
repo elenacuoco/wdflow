@@ -100,3 +100,11 @@ NONCENTRAL_ENERGY_NOISE_POWER = 4
 # ------------------------------------------------------------- geometry
 #: Solid angle of the full sphere over pi, sr (the sphere is 4 pi sr).
 SPHERE_SOLID_ANGLE_OVER_PI = 4.0
+
+# ------------------------------------------------------- path lattice
+#: Rows a path can come from at a change of M in the multi-M lattice
+#: (`wdf.analysis.path_search`): 2 of the finer map, 3 of the coarser one.
+PATH_SWITCH_OPTIONS = 5.0
+#: Back-pointer codes of py4tsa ``PathLattice`` that change M: 3 and 4 from
+#: M / 2, 5, 6 and 7 from 2 M.
+PATH_SWITCH_CODES = (3, 4, 5, 6, 7)

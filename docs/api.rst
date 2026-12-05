@@ -349,6 +349,18 @@ wdf.analysis.network_events
 .. automodule:: wdf.analysis.network_events
    :members:
 
+wdf.analysis.path_search
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.path_search
+   :members:
+
+wdf.analysis.coherent_paths
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.coherent_paths
+   :members:
+
 wdf.analysis.hrss
 ~~~~~~~~~~~~~~~~~
 
