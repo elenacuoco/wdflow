@@ -17,7 +17,7 @@ jobs:
     name: Build the image
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # The Dockerfile's own import check runs during the build, so a build
       # that finishes is already a working core.
