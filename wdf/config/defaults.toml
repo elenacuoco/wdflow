@@ -338,7 +338,7 @@ phases = 8  # [count] phases of the grid over 2 pi
 stat_floor = 4.0  # [-] least stat_net, the path's significance on the sum with the grid of delays x phases paid
 keep = 4.0  # [-] least coherent ranking rho_c = sqrt(X cc) of a candidate
 overlap_p = 0.25  # [-] noise probability of the cell energy above which a detector holds excess, for overlap; 0: overlap not computed
-denoise = true  # [bool] the WDF threshold (Donoho-Johnstone seed, hysteresis, 8 neighbours, every M alone) on each detector's maps before the sum
+denoise = false  # [bool] the WDF threshold (Donoho-Johnstone seed, hysteresis, 8 neighbours, every M alone) on each detector's maps before the sum
 denoise_network = "boxes"  # [name] a cell enters the sum when kept in "either" detector, in "both", or ("boxes") when its tile, of any M, overlaps the time-frequency box of a set kept in either detector
 denoise_lo = 3.0  # [-] low level of the hysteresis, cell energy (exponential of mean 1 in noise)
 denoise_seed_offset = 0.0  # [-] seed of the hysteresis: the Donoho-Johnstone level ln N plus this (0: the universal threshold itself)
