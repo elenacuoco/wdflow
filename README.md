@@ -1,6 +1,6 @@
 # wdflow
 
-[![PyPI](https://img.shields.io/pypi/v/wdflow.svg?cacheSeconds=3600)](https://pypi.org/project/wdflow/)
+[![PyPI](https://img.shields.io/pypi/v/wdflow.svg)](https://pypi.org/project/wdflow/)
 [![Documentation](https://readthedocs.org/projects/wdflow/badge/?version=latest)](https://wdflow.readthedocs.io/en/latest/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22025594-blue.svg)](https://doi.org/10.5281/zenodo.22025594)
 
