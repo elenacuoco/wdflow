@@ -9,9 +9,12 @@ pipeline for transient time-series signals, built on the C++ core
 [p4TSA](https://github.com/elenacuoco/p4TSA) (exposed to Python as `py4tsa`), plus the downstream
 trigger analysis that turns raw per-window triggers into candidate events.
 
-**It runs in real time**, at a latency that is fixed and known before the filter
-runs, and its per-window arithmetic -- an autoregressive filter of known order,
-an orthonormal transform of a power-of-two window, a threshold and a sum of
+**It runs online**, block by block -- causal (`wdfUnitOnline`), or zero phase at
+a latency fixed and declared before the run (`wdfUnitOnline` with
+`WhiteningMode = "zerophase"`) -- **and offline** over whole segments
+(`wdfUnitOffline`, with the noise model chosen before the search by
+`wdf.processes.noise_model`). Its per-window arithmetic -- an autoregressive
+filter of known order, an orthonormal transform of a power-of-two window, a threshold and a sum of
 squares, with no iteration to convergence, no dynamic memory and no
 data-dependent branching -- is simple enough to put on an FPGA. No template and
 no signal model: every trigger carries the coefficients that produced it, so
@@ -21,11 +24,14 @@ what a transient is can be decided afterwards.
 
 - `wdf.config`, `wdf.processes`, `wdf.observers`, `wdf.structures` -- trigger generation. Needs
   the compiled `py4tsa`/p4TSA core (`pip install -e ".[pipeline]"`).
-- `wdf.analysis` -- clustering, multi-detector coincidence (classical + GNN), background/
-  false-alarm-probability, ROC analysis, sky localisation, and the submission writer that
-  puts the surviving candidates in a challenge's own columns. Operates on plain pandas
-  DataFrames / saved trigger files, no `py4tsa` dependency, so it works standalone
-  (`pip install -e .`, no extras needed).
+- `wdf.analysis` -- clustering, multi-detector coincidence (classical + GNN), network events
+  (`wdf.analysis.network_events`), background/false-alarm-probability, ROC analysis, sky
+  localisation, and the submission writer that puts the surviving candidates in a challenge's
+  own columns. Operates on plain pandas DataFrames / saved trigger files, no `py4tsa`
+  dependency, so it works standalone (`pip install -e .`, no extras needed). The coherent path
+  search on a pair of detectors (`wdf.analysis.coherent_paths`, on the maps and kernels of
+  `wdf.analysis.path_search`) is the exception: it runs on whitened streams and calls py4tsa's
+  kernels.
 - `wdf.mock` -- the simulated two-detector data set: coloured Gaussian noise, compact-binary
   injections projected through the antenna responses, single-detector glitch morphologies, and
   waveforms read from a catalogue when a class has no closed form. Paired foreground and
@@ -41,14 +47,16 @@ install and import from.
 
 Changes from the legacy `wdf` package:
 
-- **The whitening is zero phase, by one of three filters.** The default
+- **The whitening is zero phase, by one of three filters.** The library default
   (`ZeroPhaseFilter = "root"`) is the square-root filter run forward and backward, of order
   `SqrtWhiteningOrder`. `ZeroPhaseFilter = "magnitude"` has the modulus of the prediction-error
   filter as its response, applied by FFT convolution with real past and future data around each
   block, so its whitened spectrum is the causal one and a transient is not displaced; its support
-  is measured on its impulse response (`ZeroPhaseResponseFloor`). `ZeroPhaseFilter = "causal"`
-  runs the fitted lattice filter forward only, at zero latency and with the model's phase. See
-  `docs/design/whitening.md`.
+  is measured on its impulse response (`ZeroPhaseResponseFloor`). `ZeroPhaseFilter = "truncated"`,
+  the filter of the shipped offline configurations and of the zero-phase online flow, is the
+  model's inverse spectrum truncated to `ZeroPhaseDuration` seconds, of fixed support.
+  `ZeroPhaseFilter = "causal"` runs the fitted lattice filter forward only instead, at zero
+  latency and with the model's phase. See `docs/design/whitening.md`.
 
 - **AR-whitening lookahead is fixed-size, independent of `par.len`.** The zero-phase filter needs
   a lookahead buffer of real future data before producing the current chunk. This lookahead
@@ -56,12 +64,13 @@ Changes from the legacy `wdf` package:
   is a fixed size, decoupled from `par.len` (the streaming chunk size, an I/O batching/throughput
   knob). Set `parameters.WhiteningExtraSize = 0` to reproduce the legacy behavior.
 
-- **The detection loop stops `par.len` seconds before the requested segment end** (unchanged from
-  the legacy package): it checks the previous read's start before issuing the next one, so its
-  last read can extend up to `par.len` past the checked bound, and `FrameIChannel` does not always
-  raise cleanly when asked to read past the last available frame data. This margin keeps the last
-  read within legitimately available data. A larger `par.len` therefore analyzes up to `par.len`
-  fewer seconds at a segment's tail.
+- **The end of a segment is the chain's read-ahead.** Reading stops before a block would pass
+  the frames' end, the whitening is then drained, and every window of the whitened blocks is
+  analysed, the last one included. What is left unsearched at the end of a segment is recorded
+  as `UnsearchedTail_s`, with its parts in `ReadAheadParts_s`: about
+  `3 len + 2 WhiteningExtraSize + padlen` (see `docs/design/online-offline.md`). `len` only
+  batches the reads, so a shorter `len` shortens the tail. A frame read with missing data
+  stops the run instead of being processed.
 
 - **Per-trigger statistics remain somewhat sensitive to `par.len`** even with the fixed whitening
   lookahead above: `WaveletThreshold`'s `dohonojohnston` mode recomputes its detection threshold
@@ -134,7 +143,7 @@ ported), `structures.ClusteredEvent` (an empty data holder), `structures.segment
 
 ## Tutorials
 
-`tutorials/` holds four runnable notebooks. Everything in them is built in the notebook itself --
+`tutorials/` holds five runnable notebooks. Everything in them is built in the notebook itself --
 no data set to download, no frame file to point at:
 
 1. `01_the_statistic_and_the_parameters` -- one window of whitened data, the transform,
@@ -146,6 +155,10 @@ no data set to download, no frame file to point at:
 4. `04_reconstruction_and_phase` -- the event's own coefficients inverted and stitched across
    windows, compared against the waveform that was injected, and the phase read sample by
    sample. Needs `py4tsa`.
+5. `05_the_paper_path_and_the_track_path` -- WDF end to end on two detectors from the shipped
+   configuration files, online at zero phase and offline: the triggers, the detector events,
+   the graph between detectors and the ranking of its pairs, on the wavegram path and on the
+   track path. Needs `py4tsa`.
 
 ## Install
 
@@ -176,6 +189,8 @@ pip install -e ".[all]"
 | `h5py` | the AR and lattice-filter coefficient files |
 | `scikit-learn >= 1.2` | DBSCAN, in `TriggerClusterer` |
 | `matplotlib >= 3.7` | the report figures |
+| `threadpoolctl` | one BLAS thread where the whitening's lag window is computed |
+| `tomli >= 1.1` (Python < 3.11) | reading the TOML configuration files |
 
 **Optional groups**, each installed with `pip install "wdflow[name]"`:
 

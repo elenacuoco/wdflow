@@ -3,8 +3,8 @@
 `wdf.analysis.coherent_paths` searches two whitened streams for paths of tiles
 through the coherent sum of their LocalCos maps, and measures every path on
 both detectors. `wdf.analysis.path_search` holds the maps and the path search
-it runs on. Both need py4tsa >= 3.5.0 (the `pipeline` extra): the transforms,
-the row sigma and the path kernels are p4TSA's.
+it runs on. Both need the compiled core, py4tsa >= 4.0.0 (the `pipeline`
+extra): the transforms, the row sigma and the path kernels are p4TSA's.
 
 It works on the dense whitened streams, not on WDF triggers: nothing here reads
 the trigger files, the detector graph or the pixel graph.

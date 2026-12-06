@@ -3,9 +3,11 @@ API reference
 
 ``wdflow`` has two layers: trigger generation (``wdf.config``, ``wdf.processes``,
 ``wdf.observers``, ``wdf.structures`` -- needs the compiled ``py4tsa``/p4TSA core) and downstream
-trigger analysis (``wdf.analysis`` -- clustering, multi-detector coincidence,
+trigger analysis (``wdf.analysis`` -- clustering, multi-detector coincidence, network events,
 background/false-alarm-probability, and ROC analysis; works standalone on already-saved trigger
-files, no ``py4tsa`` required). Each module below is documented from its own docstrings.
+files, no ``py4tsa`` required, except ``wdf.analysis.path_search`` and
+``wdf.analysis.coherent_paths``, the coherent path search on a pair of whitened streams, which
+call p4TSA's kernels). Each module below is documented from its own docstrings.
 
 Trigger generation
 -------------------
