@@ -248,7 +248,8 @@ class wdf(Observable):
         If the triggers are found, they are stored in tosend_triggers variable that is later on used for further processing
 
         """
-        while self.wdf2classify.GetDataNeeded() > 0:
+        # GetDataNeeded returns the samples buffered beyond one window: 0 is exactly one full window, still to analyse
+        while self.wdf2classify.GetDataNeeded() >= 0:
             m = self.wdf2classify(self.trigger)
             if m == 1:
                 self.update_observers(self.trigger)
