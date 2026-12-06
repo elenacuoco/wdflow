@@ -1,8 +1,7 @@
 # Offline WDF search from 20 Hz (C20): configs/offline_default.toml with the search, the ridge's lowest state and the
 # ridge map of the C20 online search (MinFrequency and RidgeLowFrequency 20 Hz, RidgeBasis LocalCos64) and the 4096 Hz
 # input of GWOSC strain. Run the detectors together with wdf.processes.wdfUnitOffline.offline_network so that M4
-# protects the seeds coincident between them; the procedure and its outputs are in docs/design/online-offline.md
-# ("The offline follow-up of a stretch").
+# protects the seeds coincident between them; docs/usage.md describes the run and its outputs.
 # Load with wdf.config.Parameters.load_config("configs/offline_c20.toml", ifo="H1", file=..., ...).
 # Units: window, overlap, ARorder, ARWarmup and RidgeWindow/RidgeOverlap are in SAMPLES of the
 # decimated stream; durations are in seconds; frequencies in Hz.
