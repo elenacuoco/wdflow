@@ -23,14 +23,14 @@ sample the masked samples of each (flagged, gated):
    out of the medians. The maps of A and the divisors of B are computed once;
    at every delay d the maps of B are those of B read d samples later, on B's
    own divisors.
-2. **WDF threshold** (`threshold_keep`, with `denoise`). On the cell energy
+2. **WDF threshold** (`threshold_keep`, with `denoise`; off by default: the sum of the maps as they are). On the cell energy
    `V = (z^2 + zq^2) / 2` of each detector (exponential of mean 1 in noise),
    every M alone, 8 neighbours on its time x rows grid: the connected sets of
    cells with `V >= denoise_lo` that hold a cell with
    `V >= ln N + denoise_seed_offset` (`dj_level`; `N = denoise_window_s x 2 x
    band`). With `denoise_network = "either"` a cell enters the sum when one
    detector keeps it, with `"both"` when both do; the other cells are 0 in
-   both maps. With `"boxes"` (`threshold_boxes`, the default) every kept set
+   both maps. With `"boxes"` (`threshold_boxes`) every kept set
    of every M gives its box, from its first to its last column and from its
    lowest to its highest row, and every cell of any M whose tile overlaps a
    box of either detector enters the sum with its own coefficients, not

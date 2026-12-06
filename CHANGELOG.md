@@ -3,6 +3,25 @@
 Versions follow [semantic versioning](https://semver.org). A release records
 what the software does differently, not how it came to.
 
+## Unreleased
+
+### Changed
+
+- **py4tsa 4.0.0.** The `pipeline` extra needs `py4tsa >= 4.0.0, < 5`, the release that removes the classes wdflow
+  does not use and checks its arguments; every name wdflow calls is there.
+- **`[coherent_paths] denoise` is off by default**: `search_pair` sums the maps as they are. The WDF threshold
+  (`denoise = true` with `denoise_network` `either`, `both` or `boxes`) stays available.
+
+### Fixed
+
+- **The last window of a segment is analysed.** The trigger search loops while `GetDataNeeded() >= 0`: `0` means
+  one full window buffered, which the loop on `> 0` left unanalysed at the end of every segment (and of an online
+  run), for each window length.
+- **A frame read with missing data stops the run** instead of being processed. `FrameIChannel.GetData` returns
+  `False` when part of the slice is missing (its row 0 then holds zeros there, the availability mask before
+  py4tsa 4.0.0); the conditioning read (`BandPassDownSampling`), the fit stretch of the noise model
+  (`wdfUnitDSWorker`) and the online reader (`wdfUnitOnline`, as `EOFError`) now check it.
+
 ## 1.5.0 --- 2026-12-05
 
 ### Added

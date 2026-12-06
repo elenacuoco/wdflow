@@ -272,7 +272,7 @@ def test_a_transient_in_one_detector_has_a_low_correlation():
 def test_the_threshold_rules():
     kernels()
     xa, xb = pair(seed=5)
-    rules = {rule: _search(xa, xb, lags=[6], settings=cp.CoherentPathSettings(denoise_network=rule)).candidates
+    rules = {rule: _search(xa, xb, lags=[6], settings=cp.CoherentPathSettings(denoise=True, denoise_network=rule)).candidates
              for rule in cp.NETWORK_RULES}
     off = _search(xa, xb, lags=[6], settings=cp.CoherentPathSettings(denoise=False)).candidates
     for T in list(rules.values()) + [off]:
