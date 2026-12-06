@@ -521,7 +521,9 @@ def read_conditioned(streaming, block, downsampling):
         the time of the samples it holds.
     """
     while True:
-        streaming.GetData(block)
+        if not streaming.GetData(block):
+            # a frame partly missing: the reader marks the samples it could not read instead of raising
+            raise ValueError(f"missing frame data in the block read at GPS {block.GetStart()}")
         conditioned = downsampling.Process(block)
         if conditioned is not None:
             return conditioned

@@ -174,7 +174,8 @@ class wdfUnitDSWorker(object):
         first, length = gpsE - context, self.learn + 2.0 * context
         stream = FrameIChannel(self.par.file, self.par.channel, length, first)
         raw = SV()
-        stream.GetData(raw)
+        if not stream.GetData(raw):
+            raise ValueError(f"missing frame data in the {length} s from GPS {first} asked for the fit stretch")
         # The context is only context if it is real data at the times asked
         # for; a reader that returns a shifted or short stretch would put the
         # edge transient back inside the fitted samples.

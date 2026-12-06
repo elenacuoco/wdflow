@@ -237,9 +237,11 @@ class FrameSource:
         self._length = seconds
         view = SV()
         try:
-            self._reader.GetData(view)
+            complete = self._reader.GetData(view)
         except Exception as error:
             raise EOFError(f"no frame data at {start}: {error}") from error
+        if not complete:
+            raise EOFError(f"frame data missing in the {seconds} s from {start}")
         if abs(view.GetStart() - start) > 0.5 * view.GetSampling():
             raise EOFError(f"asked for {start}, the frames gave {view.GetStart()}")
         self._next = start + seconds
