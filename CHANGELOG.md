@@ -1041,12 +1041,16 @@ stretches of time, and the difference of their own instants ranks it.
 ### The instant a coincidence reads is named once
 
 `wdf.analysis.robust_events.INSTANT_COLUMNS` names the order a coincidence
-prefers its instants in, ending at the energy centroid. A centroid is a moment
-of the energy that survived threshold in that detector, so two detectors seeing
-one source at different projected amplitudes place it differently and that
+prefers its instants in: `gpsEnvelope`, `gpsPeak`, `gpsCentroid`. A pair is
+timed on `gpsEnvelope`, the peak of each event's own reconstruction, written by
+whoever inverted it; when either detector's events do not carry it, on
+`gpsPeak`, the centre of the tile carrying the event's largest coefficient,
+with a warning, since a tile centre low in the band can be longer than the
+window a pair is admitted in. The energy centroid comes last: it is a moment of
+the energy that survived threshold in that detector, so two detectors seeing
+one source at different projected amplitudes place it differently, and that
 difference is indistinguishable from geometry once it enters an arrival-time
-difference; the centre of the tile carrying the largest coefficient is what both
-detectors measure on the same transient, and it is what a pair is timed on.
+difference.
 
 `TimeSlideFAR` displaces every instant column together, so an event's instant
 and its tiles stay on one clock through a slide.
