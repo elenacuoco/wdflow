@@ -1,6 +1,6 @@
 [project]
 name = "wdflow"
-version = "1.5.0"
+version = "1.6.0"
 authors = [
   { name="Elena Cuoco", email="elena.cuoco@unibo.it" },
 ]
