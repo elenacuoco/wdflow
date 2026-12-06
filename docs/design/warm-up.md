@@ -20,9 +20,11 @@ data* first, discards that stretch, and keeps only what follows, by which point
 the filter state has settled.
 
 **The whitening.** The autoregressive model is fitted on a separate learning
-stretch, but the lattice filter that applies it also carries state, and
-`DoubleWhitening` additionally needs a buffer of future data (`ExtraSize`)
-before its own backward pass can produce a good estimate.
+stretch, but the filter that applies it also carries state, and a zero-phase
+filter (`ZeroPhaseFilter` "root", "magnitude" or "truncated") needs a buffer of
+future data (`WhiteningExtraSize`, by default at least its latency) before it can produce
+an output block: the square root's backward pass settles over it, the other two
+read their support from it (see the whitening page).
 
 ## Why the discarded stretch is not a fixed number
 

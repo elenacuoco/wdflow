@@ -32,7 +32,9 @@ enormous and the output is dominated by a band the search does not analyse.
 
 **The filter that satisfies both** has the response `|A(f)|` itself: real and
 non-negative, so zero phase, and of the same modulus as the causal whitening, so
-the whitened spectrum is the causal one bin by bin. Two constructions reach it.
+the whitened spectrum is the causal one bin by bin. Two constructions reach it,
+the magnitude filter and the square root; a third, the truncated filter, is
+zero phase at a support fixed by a duration.
 
 ### The magnitude filter (`ZeroPhaseFilter = "magnitude"`)
 
@@ -83,6 +85,30 @@ flat, zero phase, with standard deviation `e·σ`. The fit is an approximation o
 the error is paid twice, since the response is the square of the fitted
 magnitude.
 
+### The truncated filter (`ZeroPhaseFilter = "truncated"`)
+
+`TruncatedWhitening` is inverse-spectrum truncation, as gwpy's
+`TimeSeries.whiten(asd=..., fduration=T)` builds it, with the amplitude spectral
+density of the autoregressive model in place of a Welch estimate. Its response
+is
+
+    1 / sqrt(S_T(f))
+
+with `S_T` the model's `1/|A|²` smoothed by the lag window of a Hann segment of
+`L = T fs` samples: what a Welch estimate on segments of that length would
+measure, in expectation, on data the model describes. The taps are the inverse
+transform of that response, taken to the fixed support `K = T fs / 2` and
+tapered by a Hann window over the whole of it; they are exactly even, so the
+phase is zero. `T` is `ZeroPhaseDuration` (default `[whitening.zero_phase]
+truncation_s`). It is not `|A|`: a filter of `L` taps cannot follow `|A|`
+closer than `1/T`, so at a narrow line the response is shallower than `|A|`'s
+notch. It is streamed as the magnitude filter is, and its `sigma` is the level
+in band of the response applied; the stream is not divided by it.
+
+The shipped offline configurations and the zero-phase online flow
+(`WhiteningMode = "zerophase"`, which accepts no other filter) use it, because
+its support, and so its latency, is set by the duration before the run.
+
 ## Latency
 
 Zero phase and strict causality are incompatible -- a zero-phase filter has a
@@ -90,6 +116,7 @@ symmetric impulse response. What both constructions give instead is a **fixed
 latency**, known before the filter runs:
 
 - the magnitude filter reads exactly `K` future samples, its measured support;
+- the truncated filter reads `K = T fs / 2` future samples, half its duration;
 - the square root is an FIR polynomial of order `q`, so its backward output at
   sample `i` is `z[i] = Σₖ₌₀..q aₖ · y₁[i+k]`, a finite sum over `q` future
   samples.
@@ -106,7 +133,7 @@ holds, and the floor trades the residual left at that line against it.
 |---|---|---|
 | Burg fit of `A` | once per segment | seconds |
 | FFT of `A`, IFFT of `|A|`, support measured | once per segment | negligible beside the fit |
-| FFT convolution of each block with its context (magnitude) | per block, streaming | one transform of block plus twice the support |
+| FFT convolution of each block with its context (magnitude, truncated) | per block, streaming | one transform of block plus twice the support |
 | Levinson for `A₁ᐟ₂` (root) | once per segment | negligible beside the fit |
 | Lattice recursion, both directions (root) | per sample, streaming | — |
 
@@ -128,10 +155,13 @@ uses by default (`ZeroPhaseFilter = "root"`), with `SqrtWhiteningOrder` setting
 `ZeroPhaseFilter = "magnitude"` selects
 `wdf.processes.zero_phase_whitening.MagnitudeWhitening` instead, with
 `ZeroPhaseResponseFloor` setting the floor its support is measured at.
+`ZeroPhaseFilter = "truncated"` selects
+`wdf.processes.zero_phase_whitening.TruncatedWhitening`, of `ZeroPhaseDuration`
+seconds.
 `ZeroPhaseFilter = "causal"` selects `wdf.processes.Whitening.CausalWhitening`,
 the fitted lattice filter run forward only: latency zero, the model's phase, and
 a warm-up lengthened to the model's order plus the band-pass's settling, which
-is the past its first output needs. The three share one interface. What ran, and its
+is the past its first output needs. The four share one interface. What ran, and its
 latency (`ZeroPhaseLatency`), is recorded in the run parameters. See
 `examples/zero_phase_whitening_example.py` for a standalone run of the square
 root.

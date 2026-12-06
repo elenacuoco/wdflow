@@ -308,10 +308,12 @@
   code { font-family: var(--mono); font-size: 0.9em; }
 
   .tutorials { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; gap: 1px; background: var(--rule); border-block: 1px solid var(--rule); }
-  /* Two columns, so four notebooks fill the grid exactly: the cell
-     background is what draws the rules, and an empty cell shows as a
-     grey block. */
-  @media (min-width: 58rem) { .tutorials { grid-template-columns: repeat(2, 1fr); } }
+  /* Two columns: the cell background is what draws the rules, and an empty
+     cell shows as a grey block, so an odd last notebook spans the row. */
+  @media (min-width: 58rem) {
+    .tutorials { grid-template-columns: repeat(2, 1fr); }
+    .tutorials li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
   .tutorials li { background: var(--bg); padding: 1.5rem 1.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
   .tutorials .n { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--link); }
   .tutorials h3 { font-size: 1.1rem; font-weight: 600; }
@@ -375,7 +377,7 @@
     <p class="label">Un-modelled transient search</p>
     <h1>WDFlow <span class="expansion">— Real-Time Wavelet Detection Filter</span></h1>
     <p class="summary">A search for transient signals in gravitational-wave detector data. The data are whitened in the time domain, transformed in competing orthonormal wavelet bases, and each analysis window is scored by the norm of its surviving coefficients on the noise scale.</p>
-    <p class="summary"><b>It runs in real time</b>, at a latency that is fixed and known before the filter runs, and its per-window arithmetic is simple enough to put on an FPGA. No template and no signal model: every trigger carries the coefficients that produced it, so what a transient is can be decided afterwards, by whatever comes next.</p>
+    <p class="summary"><b>It runs online</b>, block by block, either causal or zero phase at a latency fixed and declared before the run, <b>and offline</b> over whole segments; its per-window arithmetic is simple enough to put on an FPGA. No template and no signal model: every trigger carries the coefficients that produced it, so what a transient is can be decided afterwards, by whatever comes next.</p>
   </div>
 </header>
 
@@ -399,12 +401,12 @@
       <li>
         <span class="n">Stage 1</span>
         <h3>Condition</h3>
-        <p>An autoregressive lattice filter whitens the data in the time domain, which allows the search to run on streaming data. The filter is applied as its square root in the forward and backward directions, giving zero phase: the spectrum is flattened without displacing the transient in time.</p>
+        <p>A band-pass and an autoregressive noise model whiten the data in the time domain, so the search runs on a stream. The model is fitted by the worker, or chosen before an offline search and kept only if its whitening passes a band-by-band check. The whitening is zero phase, by one of three filters &mdash; the model&rsquo;s square root run forward and backward, the modulus of its prediction-error filter, or its inverse spectrum truncated to a fixed duration &mdash; so the spectrum is flattened without displacing the transient in time; the causal online flow runs the prediction-error filter forward only.</p>
       </li>
       <li>
         <span class="n">Stage 2</span>
         <h3>Compete</h3>
-        <p>Ten orthonormal bases — Haar, centred <a href="https://en.wikipedia.org/wiki/Daubechies_wavelet">Daubechies</a> at orders 4, 8, 12, 16, 20, <a href="https://en.wikipedia.org/wiki/Symlet">Symlet</a> 4 and 8, <a href="https://en.wikipedia.org/wiki/Coiflet">Coiflet</a> 1 and 2 — transform the window independently. The basis with the largest score is recorded with the trigger.</p>
+        <p>Ten orthonormal bases by default — Haar, centred <a href="https://en.wikipedia.org/wiki/Daubechies_wavelet">Daubechies</a> of 4, 8, 16 and 24 taps, <a href="https://en.wikipedia.org/wiki/Symlet">Symlet</a> 4, 8 and 12, <a href="https://en.wikipedia.org/wiki/Coiflet">Coiflet</a> 3 and 5 — transform the window independently; a run may set its own list, wavelet packets and local cosines included. The basis with the largest score is recorded with the trigger.</p>
       </li>
       <li>
         <span class="n">Stage 3</span>
@@ -513,6 +515,7 @@
       </div>
       <div class="prose">
         <p>No model output is a probability of astrophysical origin. Significance comes from time slides, which leave each detector&rsquo;s noise intact while destroying any real coincidence; the unshifted data is the same construction at zero shift, so foreground and background are one population differently ordered. What a rate reads off that background is an order statistic, and an order statistic does not need the sample: the slides are reduced as they are formed, keeping the largest values of each ranking exactly and binning the rest, so the memory a background costs does not grow with the number of slides and every threshold says whether it came from the exact tail or from the histogram.</p>
+        <p>Two searches between detectors work on the whitened streams rather than on the graph. <b>Network events</b>, in the offline flavour: a detector event whose reconstruction energy reaches a threshold is a reference, and its reconstruction &mdash; a waveform taken from the data, not from a model &mdash; is correlated with the other detectors&rsquo; streams within the light travel time; references that meet at the best lag are one node, whose network energy is the quadrature sum of theirs, and time shifts per detector give their background. <b>The coherent path search on a pair of detectors</b>: the two streams&rsquo; local cosine maps are summed coherently over a grid of delays up to the light travel time and of phases, paths of tiles are searched through the sum with an analytic significance, and every path is measured on both detectors; slides of the second detector give the background.</p>
         <p style="font-size:0.9rem;color:var(--fg-dim);">Two learned rankings read the graph, one supervised on labelled edges and one fitted on accidental coincidences alone. Both are read through the same background as the deterministic coherent amplitude, and a learned statistic that does not beat it at fixed false-alarm rate is not introduced. Efficiency is read as the excess over an accidental floor: injections placed in one detector only cannot be recovered in coincidence, so whatever fraction of them a statistic appears to recover is chance matching.</p>
 
         <p>The same coincidence gives a direction. A sky region is drawn from an arrival-time difference and the uncertainty declared on it, and never from a spread chosen to make the region look small: what distinguishes a measurement from a picture is coverage, so the region of stated credibility has to contain the true direction that often over many injections. Two detectors give a ring rather than a point, so the whole weighted grid is reported and no best point is invented.</p>
@@ -551,7 +554,7 @@
       </article>
       <article class="repo">
         <h3>wdflow</h3>
-        <p>The pipeline. Trigger generation on top of <code>py4tsa</code>, and the analysis layer — clustering on the wavegram, reconstruction across windows, multi-detector coincidence, background and false-alarm probability — which runs on saved trigger files without the compiled core.</p>
+        <p>The pipeline. The online and offline workers that generate triggers on top of <code>py4tsa</code>, with the noise model chosen before an offline search, and the analysis layer — clustering on the wavegram, reconstruction across windows, multi-detector coincidence, network events, the coherent path search on a pair of detectors, background and false-alarm probability — whose analysis of saved trigger files runs without the compiled core.</p>
         <p class="links">
           <a href="https://github.com/elenacuoco/wdflow">source</a>
           <a href="https://wdflow.readthedocs.io">documentation</a>
@@ -582,7 +585,7 @@
         <p class="label">Getting started</p>
         <h2>Installation</h2>
         <p>The analysis layer — clustering, coincidence, background, ROC — runs on saved trigger files and needs nothing compiled, so it installs on its own; the <code>pipeline</code> group adds trigger generation:</p>
-        <pre>pip install "wdflow[pipeline]"   <span class="c"># trigger generation and analysis</span>
+        <pre>pip install "wdflow[pipeline]"   <span class="c"># trigger generation and analysis, py4tsa &gt;= 4.0.0, &lt; 5</span>
 pip install wdflow               <span class="c"># the analysis layer alone</span></pre>
         <p>The core that trigger generation runs on is p4TSA, whose Python module is <code>py4tsa</code> — it used to be called <code>pytsa</code>, a name that on PyPI belongs to an unrelated project. Its wheels are for Linux x86_64, Python 3.10 to 3.14, with GSL, FFTW3 and FrameL inside:</p>
         <pre><span class="c"># confirm you got the compiled module</span>
@@ -596,11 +599,11 @@ python -c "import py4tsa; print(py4tsa.__file__)"</pre>
         <table class="deps">
           <thead><tr><th>Group</th><th>Packages</th><th>Needed for</th></tr></thead>
           <tbody>
-            <tr><td>core</td><td>numpy, scipy, pandas, pyarrow, h5py, scikit-learn, matplotlib</td><td>always installed; the analysis layer runs on these alone</td></tr>
+            <tr><td>core</td><td>numpy, scipy, pandas, pyarrow, h5py, scikit-learn, matplotlib, threadpoolctl (and tomli before Python 3.11)</td><td>always installed; the analysis layer runs on these alone</td></tr>
             <tr><td>gnn</td><td><a href="https://pytorch.org/">torch</a>, <a href="https://pytorch-geometric.readthedocs.io/">torch_geometric</a></td><td>the learned cross-detector coincidence</td></tr>
             <tr><td>data</td><td><a href="https://gwpy.github.io/">gwpy</a></td><td>fetching <a href="https://gwosc.org/">public strain</a>, plus a GWF backend (lalsuite or frameCPP)</td></tr>
             <tr><td>mock</td><td><a href="https://pycbc.org/">pycbc</a></td><td>generating simulated data sets with CBC injections</td></tr>
-            <tr><td>pipeline</td><td><a href="https://pypi.org/project/py4tsa/">py4tsa</a>, coloredlogs</td><td>trigger generation, and any wavelet transform</td></tr>
+            <tr><td>pipeline</td><td><a href="https://pypi.org/project/py4tsa/">py4tsa</a> &gt;= 4.0.0, &lt; 5, coloredlogs</td><td>trigger generation, and any wavelet transform</td></tr>
             <tr><td>tutorials</td><td>jupyter, nbclient, ipykernel</td><td>running the notebooks</td></tr>
             <tr><td>docs</td><td>sphinx, sphinx-rtd-theme, myst-nb</td><td>building the documentation</td></tr>
             <tr><td>dev</td><td>pytest</td><td>the test suite</td></tr>
@@ -614,7 +617,7 @@ python -c "import py4tsa; print(py4tsa.__file__)"</pre>
 
   <section class="wrap" id="tutorials">
     <p class="label">Tutorials</p>
-    <h2 class="measure" style="font-weight:400;font-size:clamp(1.6rem,1.3rem + 1vw,2.2rem);margin-top:0.5rem;">Tutorials: four notebooks, each generating its own data</h2>
+    <h2 class="measure" style="font-weight:400;font-size:clamp(1.6rem,1.3rem + 1vw,2.2rem);margin-top:0.5rem;">Tutorials: five notebooks, each generating its own data</h2>
     <p class="measure" style="color:var(--fg-dim);margin-top:1rem;">No external data set and no frame file is required, so they run on a fresh checkout. The third needs no compiled core at all.</p>
 
     <ol class="tutorials">
@@ -642,6 +645,12 @@ python -c "import py4tsa; print(py4tsa.__file__)"</pre>
         <p>A chirp longer than the analysis window, reassembled from the coefficients of every block it touched. Why the weight that joins two blocks has to vanish at their edges, and why the case for it is made on the phase and not on the amplitude &mdash; an average agrees while a phase walks.</p>
         <p class="links"><a href="https://github.com/elenacuoco/wdflow/blob/master/tutorials/04_reconstruction_and_phase.ipynb">open notebook</a> <span class="dep">requires py4tsa</span></p>
       </li>
+      <li>
+        <span class="n">Notebook 5</span>
+        <h3>WDF end to end: the paper path and the track path</h3>
+        <p>The four stages on two detectors from the shipped configuration files, online at zero phase and offline: the triggers, the detector events, the graph between detectors and the ranking of its pairs, on the wavegram path and on the track path.</p>
+        <p class="links"><a href="https://github.com/elenacuoco/wdflow/blob/master/tutorials/05_the_paper_path_and_the_track_path.ipynb">open notebook</a> <span class="dep">requires py4tsa</span></p>
+      </li>
     </ol>
   </section>
 
@@ -654,9 +663,10 @@ python -c "import py4tsa; print(py4tsa.__file__)"</pre>
       <ul class="refs">
         <li>
           E. Cuoco,
-          <i>The Wavelet Detection Filter: a real-time un-modelled search for gravitational wave transients, ranking coincidences with a graph neural network</i>,
-          <span class="who">(2026), in preparation.</span>
+          <i>The Wavelet Detection Filter: A Real Time Unmodeled Pipeline for Gravitational Wave Transients, Ranking Coincidences with a Graph Neural Network</i>,
+          <span class="who">arXiv:2609.12797 (2026).</span>
           <span class="who">VIR-0605A-26</span>
+          <a href="https://doi.org/10.48550/arXiv.2609.12797">10.48550/arXiv.2609.12797</a>
         </li>
       </ul>
       <p class="label" style="margin-top:2rem;">WDFX</p>
