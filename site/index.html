@@ -377,7 +377,7 @@
     <p class="label">Un-modelled transient search</p>
     <h1>WDFlow <span class="expansion">— Real-Time Wavelet Detection Filter</span></h1>
     <p class="summary">A search for transient signals in gravitational-wave detector data. The data are whitened in the time domain, transformed in competing orthonormal wavelet bases, and each analysis window is scored by the norm of its surviving coefficients on the noise scale.</p>
-    <p class="summary"><b>It runs online</b>, block by block, either causal or zero phase at a latency fixed and declared before the run, <b>and offline</b> over whole segments; its per-window arithmetic is simple enough to put on an FPGA. No template and no signal model: every trigger carries the coefficients that produced it, so what a transient is can be decided afterwards, by whatever comes next.</p>
+    <p class="summary"><b>It runs in real time</b>, at a latency that is fixed and known before the filter runs, and its per-window arithmetic is simple enough to put on an FPGA. No template and no signal model: every trigger carries the coefficients that produced it, so what a transient is can be decided afterwards, by whatever comes next.</p>
   </div>
 </header>
 
@@ -391,6 +391,7 @@
       <p>The score is the norm of the surviving coefficients on the noise scale:</p>
       <p class="eq"><b>ρ_WDF</b> = ‖c‖₂ ⁄ σ</p>
       <p>where <i>c</i> are the surviving coefficients and σ is the noise scale estimated in that window. The candidate bases are orthonormal, so by <a href="https://en.wikipedia.org/wiki/Parseval%27s_theorem">Parseval</a> ‖<i>c</i>‖₂ = ‖<i>x̂</i>‖₂ and the score is the matched-filter signal-to-noise ratio of the reconstructed transient. The identity holds under two conditions: the noise the coefficients are measured against must be white, and the surviving coefficients must retain their amplitude — which is why the conditioning stage and the choice of hard thresholding both matter to the calibration. For ranking, that scale is read on the blocks around the window rather than on the window itself: a block's own estimate is a median absolute deviation over the data it holds, signal included, so a transient loud enough to be a candidate would otherwise be divided by a scale it inflated itself. The thresholding is untouched &mdash; which coefficients survive is decided by the block on its own, as a front end that sees one block at a time requires.</p>
+      <p style="font-size:0.9rem;color:var(--fg-dim);">The method described on this page is the one of the paper, <a href="https://arxiv.org/abs/2609.12797">arXiv:2609.12797</a>, implemented by <code>wdflow</code> 1.2.0. What the later releases add is under <a href="#versions">Versions</a>.</p>
     </div>
   </section>
 
@@ -401,12 +402,12 @@
       <li>
         <span class="n">Stage 1</span>
         <h3>Condition</h3>
-        <p>A band-pass and an autoregressive noise model whiten the data in the time domain, so the search runs on a stream. The model is fitted by the worker, or chosen before an offline search and kept only if its whitening passes a band-by-band check. The whitening is zero phase, by one of three filters &mdash; the model&rsquo;s square root run forward and backward, the modulus of its prediction-error filter, or its inverse spectrum truncated to a fixed duration &mdash; so the spectrum is flattened without displacing the transient in time; the causal online flow runs the prediction-error filter forward only.</p>
+        <p>An autoregressive lattice filter whitens the data in the time domain, which allows the search to run on streaming data. The filter is applied as its square root in the forward and backward directions, giving zero phase: the spectrum is flattened without displacing the transient in time.</p>
       </li>
       <li>
         <span class="n">Stage 2</span>
         <h3>Compete</h3>
-        <p>Ten orthonormal bases by default — Haar, centred <a href="https://en.wikipedia.org/wiki/Daubechies_wavelet">Daubechies</a> of 4, 8, 16 and 24 taps, <a href="https://en.wikipedia.org/wiki/Symlet">Symlet</a> 4, 8 and 12, <a href="https://en.wikipedia.org/wiki/Coiflet">Coiflet</a> 3 and 5 — transform the window independently; a run may set its own list, wavelet packets and local cosines included. The basis with the largest score is recorded with the trigger.</p>
+        <p>Ten orthonormal bases — Haar, centred <a href="https://en.wikipedia.org/wiki/Daubechies_wavelet">Daubechies</a> at orders 4, 8, 12, 16, 20, <a href="https://en.wikipedia.org/wiki/Symlet">Symlet</a> 4 and 8, <a href="https://en.wikipedia.org/wiki/Coiflet">Coiflet</a> 1 and 2 — transform the window independently. The basis with the largest score is recorded with the trigger.</p>
       </li>
       <li>
         <span class="n">Stage 3</span>
@@ -439,8 +440,9 @@
           <thead><tr><th>Parameter</th><th>How it is measured</th></tr></thead>
           <tbody>
             <tr><td>ρ<sub>WDF</sub></td><td>‖c‖₂ ⁄ σ over the whole event when it spans several windows, which is the energy that measures it; the same norm over its loudest window alone is what ranks it for detection, and both are reported</td></tr>
-            <tr><td>gpsCentroid</td><td>the energy centroid of the tiles in time. It describes where an event's energy sits, and it is not what the coincidence times a pair on: a centroid depends on how much of the transient survived threshold in that detector, so two detectors at different projected amplitudes place it differently. It is the last resort of the instant a coincidence reads, behind the centre of the tile</td></tr>
-            <tr><td>gpsPeak</td><td>the centre of the tile carrying the largest coefficient. It is the instant a coincidence times a pair on, and it anchors the wavegram two detectors are compared on. What it can resolve is bounded by the tile it is the centre of, whose length is one over the upper edge of its own band</td></tr>
+            <tr><td>gpsCentroid</td><td>the energy centroid of the tiles in time. It describes where an event's energy sits, and it is not what the coincidence times a pair on: a centroid depends on how much of the transient survived threshold in that detector, so two detectors at different projected amplitudes place it differently. It is the last resort of the instant a coincidence reads, behind the envelope peak and the tile centre</td></tr>
+            <tr><td>gpsPeak</td><td>the centre of the tile carrying the largest coefficient. It anchors the wavegram two detectors are compared on, and it is where the search for the event&rsquo;s own instant begins</td></tr>
+            <tr><td>gpsEnvelope</td><td>the event&rsquo;s own instant: the peak of the analytic envelope of its stitched reconstruction, sought within one block of that tile. A tile lasts one over the upper edge of its band, so where an event&rsquo;s largest coefficient sits low the tile is longer than the light travel time of the network; the waveform carries the instant at the sample instead. This is the arrival time the cross-detector stage uses</td></tr>
             <tr><td>tSpread</td><td>the spread of the energy about that centroid, including each tile's own width</td></tr>
             <tr><td>the wavegram</td><td>the event's coefficients on a band-by-time grid, anchored on the same loudest tile. Anchoring it on the energy centroid instead makes two detectors that kept different amounts of one transient compare maps offset by a large part of their own width, and their agreement then measures the difference in extent rather than in morphology</td></tr>
             <tr><td>duration</td><td>the extent of the surviving tiles</td></tr>
@@ -497,8 +499,9 @@
       <div class="prose">
         <p>A node carries its trigger's wavegram on a band-by-time grid, so what reaches the model is how the trigger looks in the plane and not only where it sits. The rows are indexed by absolute frequency band, so the same physical band is the same row at every window length.</p>
         <p>The events of each detector then become the nodes of the network graph, and an edge exists only where a signal could have produced the pair: the two events must cover the same stretch of time once one of them is allowed to shift by the light travel time, widened by what each declares its instant is worth, and their bands must overlap.</p>
-        <p>Admission is on the stretches of time and not on the difference of the instants, and stays so: a transient longer than one analysis window is assembled as several events and the two detectors need not keep the same one, so their instants can differ by far more than the light travel time although both belong to one signal, and gating on that difference would take evidence away from a candidate the detectors did assemble. The difference ranks the survivors instead &mdash; which is answerable only because each event has an instant of its own, taken on the tile it was ranked on rather than on where its energy happened to sit: a centroid depends on that detector&rsquo;s own noise and on which coefficients survived threshold, and the two detectors do not agree on it.</p>
-        <p>An edge carries that difference: the two events&rsquo; own instants, the centre of the tile carrying each one&rsquo;s largest coefficient. It is a property of one event, so a time slide carries it with the event and nothing is measured per pair — which is what a background of many millions of accidental pairs requires. What it resolves is bounded by the tiling: a tile&rsquo;s length is tied to its band, so two detectors whose loudest tile falls on different rungs of the ladder report centres displaced by the difference of two tile lengths, which can exceed the light travel time. That is a bound on what an edge&rsquo;s timing is worth, and tSpread is what declares it.</p>
+        <p>Admission is on the stretches of time and not on the difference of the instants, and stays so: a transient longer than one analysis window is assembled as several events and the two detectors need not keep the same one, so their instants can differ by far more than the light travel time although both belong to one signal, and gating on that difference would take evidence away from a candidate the detectors did assemble. The difference ranks the survivors instead &mdash; which is answerable only because each event has an instant of its own, read on its reconstruction rather than off the tiling: which moment a detector calls the centre of its tiling depends on its own noise and on which coefficients survived threshold, and the two detectors do not agree on that.</p>
+        <p>That difference is measured two ways, for two purposes. On an edge it is the difference of the two events&rsquo; own instants, each read on that event&rsquo;s stitched reconstruction. It is a property of one event, so a time slide carries it with the event and nothing is measured per pair — which is what a background of many millions of accidental pairs requires. A tile&rsquo;s length is tied to its band, so two detectors whose loudest tile falls on different rungs of the ladder would report tile centres displaced by the difference of two tile lengths, which can exceed the light travel time; the reconstruction carries the instant at the sample instead.</p>
+        <p>A sky region needs the finer one, and it belongs to the pair rather than to either event: the lag that maximises the cross-correlation of the two reconstructions, over the lags the geometry allows, with the width of the correlation peak declared beside it. It costs one correlation per pair, so it is applied to the candidates a map is drawn for and not to the graph.</p>
       </div>
     </div>
 
@@ -511,14 +514,13 @@
       <div class="prose">
         <p>An edge carries the arrival-time difference and how much of its tolerance the pair consumed, the shared fraction of band and of time support, the log ratio of the two energies, the agreement between the two wavegrams, and the coherent amplitude over the tiles the pair shares. That last one keeps the coefficients&rsquo; signs: a product of magnitudes is positive whatever the data and grows with the number of tiles that meet, so two long events overlapping by accident would outscore two short ones describing one transient.</p>
 
-        <p>The agreement is a cosine between the two maps&rsquo; magnitudes, slid over the displacements the tolerance admits, on a bin no coarser than the shortest tile or the light travel time &mdash; coarser than either and the comparison either cancels an oscillating transient against itself or cannot represent the delay it exists to measure. It is taken on magnitudes because a coefficient carries the phase as well as the energy: two detectors resolve one transient onto different basis functions and at a delay finer than a bin, so their signed coefficients disagree cell by cell where the morphologies agree. It is bounded by one, so a pair that is merely loud cannot reach it.</p>
+        <p>The agreement is a cosine between the two maps, slid over the displacements the tolerance admits, on a bin no coarser than the shortest tile or the light travel time &mdash; coarser than either and the comparison either cancels an oscillating transient against itself or cannot represent the delay it exists to measure. It is bounded by one, so a pair that is merely loud cannot reach it.</p>
       </div>
       <div class="prose">
-        <p>No model output is a probability of astrophysical origin. Significance comes from time slides, which leave each detector&rsquo;s noise intact while destroying any real coincidence; the unshifted data is the same construction at zero shift, so foreground and background are one population differently ordered. What a rate reads off that background is an order statistic, and an order statistic does not need the sample: the slides are reduced as they are formed, keeping the largest values of each ranking exactly and binning the rest, so the memory a background costs does not grow with the number of slides and every threshold says whether it came from the exact tail or from the histogram.</p>
-        <p>Two searches between detectors work on the whitened streams rather than on the graph. <b>Network events</b>, in the offline flavour: a detector event whose reconstruction energy reaches a threshold is a reference, and its reconstruction &mdash; a waveform taken from the data, not from a model &mdash; is correlated with the other detectors&rsquo; streams within the light travel time; references that meet at the best lag are one node, whose network energy is the quadrature sum of theirs, and time shifts per detector give their background. <b>The coherent path search on a pair of detectors</b>: the two streams&rsquo; local cosine maps are summed coherently over a grid of delays up to the light travel time and of phases, paths of tiles are searched through the sum with an analytic significance, and every path is measured on both detectors; slides of the second detector give the background.</p>
+        <p>No model output is a probability of astrophysical origin. Significance comes from time slides, which leave each detector&rsquo;s noise intact while destroying any real coincidence; the unshifted data is the same construction at zero shift, so foreground and background are one population differently ordered.</p>
         <p style="font-size:0.9rem;color:var(--fg-dim);">Two learned rankings read the graph, one supervised on labelled edges and one fitted on accidental coincidences alone. Both are read through the same background as the deterministic coherent amplitude, and a learned statistic that does not beat it at fixed false-alarm rate is not introduced. Efficiency is read as the excess over an accidental floor: injections placed in one detector only cannot be recovered in coincidence, so whatever fraction of them a statistic appears to recover is chance matching.</p>
 
-        <p>The same coincidence gives a direction. A sky region is drawn from an arrival-time difference and the uncertainty declared on it, and never from a spread chosen to make the region look small: what distinguishes a measurement from a picture is coverage, so the region of stated credibility has to contain the true direction that often over many injections. Two detectors give a ring rather than a point, so the whole weighted grid is reported and no best point is invented.</p>
+        <p>The same coincidence gives a direction. The arrival-time difference is read at the lag that maximises the cross-correlation of the two stitched reconstructions, with the width of the correlation peak as its uncertainty &mdash; the waveform carries the instant at the sample, where a tile cannot. Two detectors give a ring rather than a point, so the whole weighted grid is reported and no best point is invented.</p>
       </div>
     </div>
   </section>
@@ -539,6 +541,31 @@
     
   </section>
 
+  <section class="wrap" id="versions">
+    <p class="label">Versions</p>
+    <h2 class="measure" style="font-weight:400;font-size:clamp(1.6rem,1.3rem + 1vw,2.2rem);margin-top:0.5rem;">Versions: the method of the paper, and what each release adds</h2>
+    <div class="cols" style="margin-top:1.5rem;">
+      <div class="prose">
+        <p>The sections above describe the first version of WDF in this form, the one of the paper <a href="https://arxiv.org/abs/2609.12797">arXiv:2609.12797</a>. Its code is <code>wdflow</code> 1.2.0, the release current when the paper was submitted, whose defaults are the paper&rsquo;s: the Donoho&ndash;Johnstone universal threshold, the ten bases of stage 2, the square-root whitening run forward and backward, and the compiled core imported as <code>pytsa</code>.</p>
+      </div>
+      <div class="prose">
+        <p>The later releases keep that path and add to it. Its choices stay selectable: <code>ThresholdRule = "dohonojohnston"</code> and the ten bases in <code>Bases</code> (p4TSA&rsquo;s <code>LegacyWaveletBases()</code>) give its competition, and the wavegram path is the default of stages 2 to 4.</p>
+        <p><b>Development continues.</b> The method is evolving, and no release is its final form: each one is a stage of it, described here by what the code does, and in full in the <a href="https://github.com/elenacuoco/wdflow/blob/master/CHANGELOG.md">changelog</a>.</p>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+    <table class="deps">
+      <thead><tr><th>Release</th><th>What the code does</th><th>Date</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/elenacuoco/wdflow/tree/v1.2.0">1.0 &ndash; 1.2</a></td><td><b>The paper version.</b> 1.0.0 is the first tagged release. 1.1 separates the statistic that selects an event, its loudest block, from the one that measures it, the norm over its whole extent; reads a block&rsquo;s noise scale on its neighbours; makes the coherent amplitude a product of signed amplitudes; and scores significance out of sample. 1.2 compares two wavegrams on a grid fixed by the pair, with a bin no coarser than the shortest tile or the light travel time, and makes that comparison optional; separates an event&rsquo;s own instant from the pair&rsquo;s cross-correlation lag; carries each event&rsquo;s tiles through a time slide; and states the slide step and checks it.</td><td>2026-08-20 to 2026-09-04</td></tr>
+        <tr><td><a href="https://github.com/elenacuoco/wdflow/tree/v1.3.0">1.3</a></td><td>The compiled core installs from PyPI and is imported as <code>py4tsa</code>. The block rule (Cai, 1999), which judges contiguous coefficients of one level together, becomes the default threshold of a window&rsquo;s coefficients; the universal threshold stays selectable. Two wavegrams are compared on their magnitudes, log(1&nbsp;+&nbsp;|W|). A time-slide background can be reduced as it is formed, keeping the largest values of each ranking exactly and binning the rest. The zero-phase filtering no longer depends on the installed scipy, and the wavegram comparison runs on a GPU when there is one.</td><td>2026-09-18</td></tr>
+        <tr><td><a href="https://github.com/elenacuoco/wdflow/tree/v1.4.0">1.4</a></td><td><b>Online and offline flavours.</b> <code>wdfUnitOnline</code> searches a stream causally, with the prediction-error filter of a noise model fitted on the past only and refitted under a quality rule, or at zero phase with a latency fixed and declared before the run; <code>wdfUnitOffline</code> and <code>offline_network</code> search segments, with optional glitch subtraction by whitened sine-Gaussians (M4) that leaves coincident transients alone. <b>A second path for stages 2 to 4</b>, the track path: a ridge through a local cosine map, the waveform reconstructed along it, and pairs admitted where the two frequency tracks agree within the light travel time; the paper&rsquo;s wavegram path stays the default, and the candidate lists of the two can be combined. A run chooses its bases (wavelet packets, local cosines, a minimum frequency), its threshold rule, its band-pass and its whitening filter (square root, modulus of the prediction-error filter, truncated inverse spectrum, causal); with py4tsa 3.4 the core&rsquo;s default list of ten bases changes. Also an alert table, the hrss of events, waveform completion, and every default in one file, <code>wdf/config/defaults.toml</code>, with a generated configuration reference.</td><td>2026-10-10</td></tr>
+        <tr><td><a href="https://github.com/elenacuoco/wdflow/tree/v1.6.0">1.5 &ndash; 1.6</a></td><td><b>Offline, the noise model is chosen before the search</b> &mdash; from a quiet stretch before the data, from the stretch&rsquo;s own pieces, or from its spectrum &mdash; and kept only if its whitening passes a band-by-band check. <b>Two searches between detectors on the whitened streams</b>, each with a time-slide background: network events, where a detector event&rsquo;s reconstruction, a waveform taken from the data, is correlated with the other detectors&rsquo; streams within the light travel time; and the coherent path search on a pair, where paths of tiles are searched through the coherent sum of the two local cosine maps over a grid of delays and phases, with an analytic significance. 1.6 requires py4tsa 4.0.0, analyses the last window of every segment, and stops a run on a frame read with missing data.</td><td>2026-12-05, 2026-12-06</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
   <section class="wrap" id="software">
     <p class="label">Software</p>
     <h2 class="measure" style="font-weight:400;font-size:clamp(1.6rem,1.3rem + 1vw,2.2rem);margin-top:0.5rem;">Software: a compiled core and the pipeline built on it</h2>
@@ -554,11 +581,12 @@
       </article>
       <article class="repo">
         <h3>wdflow</h3>
-        <p>The pipeline. The online and offline workers that generate triggers on top of <code>py4tsa</code>, with the noise model chosen before an offline search, and the analysis layer — clustering on the wavegram, reconstruction across windows, multi-detector coincidence, network events, the coherent path search on a pair of detectors, background and false-alarm probability — whose analysis of saved trigger files runs without the compiled core.</p>
+        <p>The pipeline. Trigger generation on top of <code>py4tsa</code>, and the analysis layer — clustering on the wavegram, reconstruction across windows, multi-detector coincidence, background and false-alarm probability — which runs on saved trigger files without the compiled core.</p>
         <p class="links">
           <a href="https://github.com/elenacuoco/wdflow">source</a>
           <a href="https://wdflow.readthedocs.io">documentation</a>
           <a href="#tutorials">tutorials</a>
+          <a href="#versions">versions</a>
         </p>
       </article>
       <article class="repo downstream">
