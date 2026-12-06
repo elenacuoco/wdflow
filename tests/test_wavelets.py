@@ -90,9 +90,9 @@ def test_wavelet_energy_snr_counts_every_surviving_coefficient():
 
 
 def test_wavelet_energy_snr_does_not_reapply_the_threshold():
-    """Regression guard: re-applying Donoho-Johnstone here discarded 69-90% of
-    each real trigger's energy (measured on GW250114) and left most triggers at
-    snr == 0, because soft thresholding upstream shrinks survivors below it.
+    """Regression guard: re-applying Donoho-Johnstone here discards most of
+    each trigger's energy and leaves most triggers at snr == 0, because soft
+    thresholding upstream shrinks survivors below it.
     """
     sigma = 1.0
     thresh = donoho_johnstone_threshold(sigma, NCOEFF)

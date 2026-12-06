@@ -47,7 +47,7 @@ seed triggers' statistic, is kept as a column. `dt_s` is the coherence lag
 `dt_instant_s`. Every lag has one sign: the first detector of `ifos_involved`
 minus the second, ``t_H1 - t_L1`` for "H1,L1", as the classical `dt_s`,
 `network_wavegram_match_dt` and `wdf.analysis.timing.arrival_time_difference`;
-it is positive when L1 leads, as at GW150914.
+it is positive when L1 leads.
 
 A time slide (`TimeSlideFAR`) moves an event's times; the finder reads each
 event's displacement from its `gpsPeak` against the unslid events it was built

@@ -150,10 +150,9 @@ def test_the_default_order_is_never_below_the_model():
     """A root far below the model it is taken of is paid for twice.
 
     The forward-backward response is the square of the filter's magnitude, so
-    an error in ``|B|^2 / |A|`` enters the whitened spectrum squared. Measured
-    against the causal whitening on recorded strain with an order-3000 model, an
-    order-256 root leaves that spectrum 0.21 dex away and a factor 63 out at
-    the worst line; at order 3000, 0.044 dex and 2.1.
+    an error in ``|B|^2 / |A|`` enters the whitened spectrum squared. A root of
+    lower order than a model with narrow lines cannot follow them, and leaves
+    the whitened spectrum furthest from the causal whitening's at those lines.
     """
     assert _order_for(coloured_ar_model(order=40), None) == DEFAULT_SQRT_ORDER
     assert _order_for(np.zeros(4001), None) == 4000

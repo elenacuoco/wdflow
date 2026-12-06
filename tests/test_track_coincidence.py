@@ -325,8 +325,7 @@ def test_a_merger_against_noise_is_rejected():
 @pytest.mark.parametrize("h1_minus_l1", [0.0069, -0.0069])
 def test_the_lag_sign_is_first_minus_second_detector(h1_minus_l1):
     """`dt_s` on the track path is t_H1 - t_L1 for ifos_involved "H1,L1", as
-    the classical difference of instants: positive when L1 leads, as at
-    GW150914."""
+    the classical difference of instants: positive when L1 leads."""
     events, waveforms = build({"H1": lambda n: chirp(n, h1_minus_l1),
                                "L1": lambda n: chirp(n, 0.0)})
     row = on_chirp(finder((events, waveforms)).find(events)).iloc[0]

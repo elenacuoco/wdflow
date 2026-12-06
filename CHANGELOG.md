@@ -830,15 +830,14 @@ against `sqrt(2 ln N) sigma`, and a chirp crossing the window, spread over
 neighbouring coefficients each at two or three sigma, leaves the trigger only
 its loudest few. p4TSA's `WaveletThreshold.block` (Cai 1999) judges contiguous
 coefficients of one level together, and is now the default of `wdf` and of
-`wdfUnitDSWorker.segmentProcess`; on the merger window of GW150914 it keeps
-the low-frequency part of the inspiral that the universal threshold dropped,
-and fires on fewer windows of noise at the same EnWDF threshold. The rule a
+`wdfUnitDSWorker.segmentProcess`; on a chirp it keeps the low-frequency part
+of the inspiral that the universal threshold drops, and it fires on fewer
+windows of noise at the same EnWDF threshold. The rule a
 search ran with is recorded beside its triggers as `waveletThreshold`. Pass
 `wavThresh=WaveletThreshold.dohonojohnston` for the runs of the method paper.
 Requires p4TSA with the block rule. The golden-output test pins each rule's
 numbers on its own fixture: the universal threshold's are unchanged, and the
-block rule's, `golden_triggers_block.parquet`, hold 1638 triggers where the
-universal threshold emits 2843 on the same noise.
+block rule's are `golden_triggers_block.parquet`.
 
 ### The wavegram comparison runs on the device the machine has
 
@@ -1000,9 +999,8 @@ The reduction inside that search is taken in numpy rather than through
 `paired_dot`. Sending a matrix to a device is the right trade when one call
 reduces a whole pair set against it, and the wrong one here: a shift changes
 the slice, so no device copy survives to the next lag, and each reduction
-touches a handful of pairs of a matrix of gigabytes. Measured on this stage's
-shape, the transfer is three orders of magnitude more than the arithmetic it
-carries.
+touches a handful of pairs of a matrix of gigabytes, so the transfer would
+far outweigh the arithmetic it carries.
 
 `TriggerGraph.candidate_table` reports that displacement as the difference of
 the two events' `gpsPeak` plus the map lag. It previously added the map lag to
@@ -1224,12 +1222,9 @@ rank it on that edge rather than on the source. Three places did it.
 `band_limit` brings the ends of a band-limited pulse to zero. The band limit is
 what a detector would have done to the pulse, and it does not leave it inside
 the support it was generated on: a one-signed pulse becomes bipolar under a
-high pass and the tail of the bipolar one is longer than the array. Measured
-over the instrumental classes, the larger of a pulse's two end samples was a
-sixth of its peak in the median for the Gaussian class and a twentieth for the
-chirp like one; it is zero for all of them now, and what that removes is the
-signal-to-noise the step was carrying --- two per cent in the median for the
-Gaussian class.
+high pass and the tail of the bipolar one is longer than the array, so a
+pulse could end on a sample far from zero. Both ends are zero for every class
+now, and what that removes is the signal-to-noise the step was carrying.
 
 The detector floor is drawn from a stream of its own for each injection.
 Whether an injection's amplitude has to be raised to meet the floor, and how
@@ -1248,9 +1243,8 @@ wideband --- whitening, which amplifies where the noise is small, then makes
 the end of the injection the loudest feature of the span, and a search ranks
 the injection on the edge rather than on the source.
 
-Measured on the catalogue, the last sample of a waveform was a third of its
-peak in the median and nearly all of it at worst, and above a tenth in fifty of
-the sixty-two files; it is zero in all of them now.
+The last sample of a waveform could be a large fraction of its peak; it is
+zero in all of them now.
 
 What that costs inside the band is measured on windowed spectra, since the
 memory's own step leaks across an unwindowed one and makes the loss look far

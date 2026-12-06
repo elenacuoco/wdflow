@@ -294,8 +294,8 @@ def in_band_scale(scale, response, modulus, freq=None, band=None):
     It is the level in band and not the variance over the circle. Held, the
     stream carries power in the passband alone, and the variance over the
     circle is the band's share of it: dividing by that put the whitened level
-    in band at ``1/sqrt(share)``, 1.17 on GW150914 with a 16-744 Hz passband at
-    2048 Hz, where it has to be 1. The median, and not the mean, so that a
+    in band at ``1/sqrt(share)``, above 1 by as much as the stop band is
+    wide, where it has to be 1. The median, and not the mean, so that a
     line the filter does not follow sets nothing: on the band the response
     is ``|A|``, the ratio is 1 and the median is exact.
 
@@ -327,9 +327,9 @@ def whitened_level(whitened, sampling, band=None, nperseg=None):
     density ``2 / sampling`` of unit-variance white noise, square-rooted: the
     measured counterpart of `in_band_scale`, for the filters fitted to a
     measured spectrum. The robust scale of the samples in time is not it: a
-    line the filter leaves raises it, and on GW150914 L1 it read 1.68 on a
-    stretch whose spectrum is 1.00 in band, which put the whitened level at
-    0.6.
+    line the filter leaves raises it above the level of a stretch whose
+    spectrum is 1 in band, and dividing by it puts the whitened level below
+    1.
 
     :type whitened: numpy.ndarray
     :param whitened: the whitened stretch.
@@ -1290,8 +1290,8 @@ class TruncatedWhitening(_SymmetricTapsWhitening):
     resolution and the response there is shallower than ``|A|``'s notch.
     Truncating ``|A|`` itself would instead smear each narrow notch into a
     shallow one while the line it faces keeps its power, and the line would
-    come through: with an order-3000 model and 4 s at 2048 Hz, GW150914 L1
-    whitened that way has a standard deviation of 4.3. The line spread over
+    come through, and the whitened stream would carry it at a standard
+    deviation well above 1. The line spread over
     the resolution, as here, is what a filter of that length can whiten.
 
     The taps are `truncated_taps`: the inverse transform of the response,

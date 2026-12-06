@@ -18,7 +18,7 @@ def test_the_cells_no_tile_covers_are_exactly_zero():
     # so the sum adds the first weight, then the second less the first, then
     # subtracts the second -- and 1 + (0.1 - 1) - 0.1 is not zero in floating
     # point. Left in, the round-off trails behind the tiles to the end of
-    # the grid, as it did 27 s behind a Virgo event around GW170817.
+    # the grid.
     grid = render(cloud((0.0, 1.0, 32.0, 64.0, 1.0), (1.0, 2.0, 32.0, 64.0, 0.1)),
                   BANDS, first=0.0, last=10.0, bin_seconds=1.0)
     assert np.flatnonzero(grid[0]).tolist() == [0, 1]
