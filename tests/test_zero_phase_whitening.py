@@ -151,7 +151,7 @@ def test_the_default_order_is_never_below_the_model():
 
     The forward-backward response is the square of the filter's magnitude, so
     an error in ``|B|^2 / |A|`` enters the whitened spectrum squared. Measured
-    against the causal whitening on O4b data with an order-3000 model, an
+    against the causal whitening on recorded strain with an order-3000 model, an
     order-256 root leaves that spectrum 0.21 dex away and a factor 63 out at
     the worst line; at order 3000, 0.044 dex and 2.1.
     """

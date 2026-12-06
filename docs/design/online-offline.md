@@ -968,7 +968,7 @@ reads as `ARModelsFrom`, and the atoms are written as its `GlitchAtomsFrom`.
 from wdf.processes import noise_model as nm
 
 s = nm.NoiseModelSettings.from_parameters(par)
-read = nm.gwosc_frame_reader("/data/O4b/{ifo}/*.gwf")
+read = nm.gwosc_frame_reader("/data/{ifo}/*.gwf")
 quiet = nm.quiet_model(par, read, "H1", before=first_whitened_second, settings=s)
 run = nm.NoiseRun(conditioned=(y, y0, rate), start=first_whitened_second, end=end, bounds=(a, b))
 choice = nm.choose_noise_model([run], par, s, quiet=quiet)

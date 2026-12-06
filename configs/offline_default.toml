@@ -152,6 +152,6 @@ ARorder = 3000                  # AR order, samples
 learn = 300                     # fit stretch, s
 
 [detectors.V1]
-ARorder = 16000                 # V1 needs 16000 to resolve its lines (GW170817: misplaced bins 33/266 -> 7/8)
+ARorder = 16000                 # V1 needs 16000 to resolve its lines
 learn = 600                     # fit stretch, s
 ZeroPhaseDuration = 32.0        # with 16 s V1's lines are not resolved

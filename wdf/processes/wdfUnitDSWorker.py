@@ -272,7 +272,7 @@ class wdfUnitDSWorker(object):
         # the measured spectrum of the same stretch, which is one fit
         # instead of two and weighs its error in decibels across the band
         # rather than in absolute power -- Burg has no incentive to fit an
-        # octave 60 dB below the one that carries the power, and on O4b
+        # octave 60 dB below the one that carries the power, and on recorded
         # strain it leaves the whitened spectrum a factor 2.9 low below
         # 32 Hz. The autoregressive model is estimated and saved either
         # way, so a run can be read back and compared against the other.

@@ -63,9 +63,9 @@ def test_the_paper_path_events_and_network_are_the_snapshot(runs):
     same(cand, frozen("paper_path_network.parquet"))
 
 
-def test_the_driver_reproduces_the_catalogue_paper_path():
-    """`run_network` with the defaults gives the network table the catalogue's
-    sequence of calls gives, on the snapshot's triggers."""
+def test_the_driver_reproduces_the_paper_path():
+    """`run_network` with the defaults gives the network table the explicit
+    sequence of stage calls gives, on the snapshot's triggers."""
     from wdf.analysis.network_driver import run_network
 
     triggers = {ifo: frozen(f"paper_path_triggers_{ifo}.parquet") for ifo in snap.DELAY}
