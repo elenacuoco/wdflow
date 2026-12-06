@@ -112,8 +112,8 @@ def test_pool_backgrounds_tags_segment_id():
 
 def test_the_false_alarm_probability_cannot_exceed_one():
     """The denominator counts background candidates, not slides: one slide
-    routinely yields many candidates, and mixing the two gave probabilities
-    above one on a real segment."""
+    routinely yields many candidates, and mixing the two gives probabilities
+    above one."""
     import numpy as np
     import pandas as pd
     from wdf.analysis.coincidence import CoincidenceFinder

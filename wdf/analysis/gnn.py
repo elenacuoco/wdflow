@@ -11,7 +11,7 @@ scored together, not one Python-level forward pass per segment. `torch_geometric
 gives batched sparse message passing (`Batch.from_data_list`) for that, plus a
 maintained scatter/aggregation backend, instead of a hand-rolled per-graph loop.
 
-Training positives are real catalogued events in the analyzed segment(s);
+Training positives are known astrophysical events in the analyzed segment(s);
 negatives are accidental/background cross-detector edges (including
 time-slide background from significance.BackgroundEstimator). With only a
 handful of real positive events even across several long continuous segments,

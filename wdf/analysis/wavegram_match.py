@@ -307,8 +307,8 @@ def correlation_profiles(left, right, i, j, max_shift_s, bin_seconds,
     # right trade when one call reduces a whole pair set against them and the
     # wrong one here: a shift changes the slice, so no device copy survives to
     # the next lag, and each reduction touches a handful of pairs of a matrix
-    # of gigabytes. Measured on this stage's shape the transfer is three orders
-    # of magnitude more than the arithmetic it carries.
+    # of gigabytes, so the transfer would far outweigh the arithmetic it
+    # carries.
     order = np.argsort(anchor, kind="mergesort")
     sorted_anchor = anchor[order]
     breaks = np.flatnonzero(np.r_[True, sorted_anchor[1:] != sorted_anchor[:-1]])

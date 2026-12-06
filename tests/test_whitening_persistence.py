@@ -75,8 +75,7 @@ def test_coloring_load_from_saved_ar(tmp_path):
     color.ParametersLoad(arfile)
     # ARMAflt built successfully and whitening->recoloring round-trips a
     # probe signal back close to its original scale (qualitative check --
-    # Coloring is a single-pass approximate inverse, see
-    # wdf_bns_gw170817.ipynb section 5's caveat).
+    # Coloring is a single-pass approximate inverse).
     probe = _synthetic_seqview(64, seed=5, t0=2000.0)
     whitened = array2SeqView(2000.0, FS, 64).SV
     whiten.Process(probe, whitened)

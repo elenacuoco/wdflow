@@ -34,7 +34,7 @@ SEARCH_COLUMNS = ["gps", "EnWDF", "sigma"]
 DERIVED_COLUMNS = ["gpsStart", "gpsCentroid", "tSpread", "gpsPeak", "duration",
                    "snrPeak", "freqMin", "freqMean", "freqMax"]
 
-# WDF2Classify's candidate basis set (2026-08-03, trimmed to 10 -- see
+# WDF2Classify's candidate basis set (trimmed to 10 -- see
 # WDF2Classify.cpp's kCandidateBases for the full rationale): Haar,
 # Daubechies-centered at every other order (4/8/12/16/20 -- plain Daub and
 # the skipped centered orders are near-duplicates of these, dropped),
@@ -128,8 +128,8 @@ def test_no_biorthogonal_wave_wins_on_pure_noise(tmp_outdir):
 
 
 def test_no_end_of_segment_zero_padding_artifact(tmp_outdir):
-    """Regression guard for the end-of-segment margin bug (found 2026-08-03 on
-    real GW170817 data): with only one par.len of safety margin, the main
+    """Regression guard for the end-of-segment margin bug: with only one
+    par.len of safety margin, the main
     detection loop in wdfUnitDSWorker.segmentProcess could issue a final read
     reaching a full par.len past the segment's true end. FrameIChannel didn't
     raise for that -- it silently returned the read with its tail

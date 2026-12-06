@@ -5,7 +5,7 @@ searched by `wdfUnitOnline` in the "zerophase" mode; their triggers go through
 stage 2 (`build_detector_graph`, `detector_events`, `event_coefficients`, the
 comparison map at twice the light travel time) and stage 3
 (`TriggerGraphBuilder(ifos).build(...).candidate_table()`), the sequence of
-the catalogue notebook ``known_events_online_offline``. The online triggers,
+calls of the paper path. The online triggers,
 the detector events and the network table are written to
 ``paper_path_snapshot.npz``/``.parquet`` files beside this script.
 
@@ -59,8 +59,8 @@ def strain(ifo):
 
 
 def run_detector(ifo, outdir, **kw):
-    """One detector's online run; its trigger table read back as the
-    catalogue reads it, and the online result."""
+    """One detector's online run; its trigger table read back with
+    `triggers_from_files`, and the online result."""
     from wdf.analysis.io import triggers_from_files
     from wdf.processes.wdfUnitOnline import ArraySource, wdfUnitOnline
 
@@ -71,7 +71,7 @@ def run_detector(ifo, outdir, **kw):
 
 
 def paper_network(triggers):
-    """Stages 2 and 3 as the catalogue notebook runs them."""
+    """Stages 2 and 3 of the paper path."""
     from wdf.analysis.detector_graph import (build_detector_graph, detector_events,
                                              event_coefficients)
     from wdf.analysis.detectors import light_travel_time

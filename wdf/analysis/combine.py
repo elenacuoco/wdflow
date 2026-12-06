@@ -1,8 +1,8 @@
 """One candidate list from the stage 2-4 paths of the same stage 1.
 
-The wavegram path and the track path (`wdf.analysis.network_driver`, docs
-``design/online-offline.md``) each turn one stage 1 into its own candidate
-table with its own time-slide background and false-alarm rate. This module
+The wavegram path and the track path (`wdf.analysis.network_driver`) each
+turn one stage 1 into its own candidate table with its own time-slide
+background and false-alarm rate. This module
 puts them side by side: a candidate found by either path is a row of the
 combined list; when both find the same pair of events the two rows become one
 that carries both statistics and both rates, and its false-alarm rate is the

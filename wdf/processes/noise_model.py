@@ -656,7 +656,7 @@ def gwosc_frame_reader(pattern):
     """A reader of GWOSC frame files through gwpy.
 
     :param pattern: glob of the files with ``{ifo}`` for the detector, e.g.
-        ``"/data/O4b/{ifo}/*.gwf"``; the files are named
+        ``"/data/{ifo}/*.gwf"``; the files are named
         ``<...>-<gps>-<seconds>.gwf``.
     :return: callable -- ``read(channel, a, b) -> (samples, rate)`` over
         ``[a, b)``, NaN where no file holds them, ``(None, None)`` when none

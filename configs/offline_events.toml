@@ -2,7 +2,6 @@
 # WhiteningMode = "zerophase") run on each stretch with the noise models chosen before the search
 # (wdf.processes.noise_model, given as ARModelsFrom) and the M4 glitch atoms fitted on the stretch (GlitchAtomsFrom);
 # then stages 2-4 (wdf.analysis.network_driver.run_network) with the network events (wdf.analysis.network_events).
-# The procedure is in docs/design/online-offline.md ("The offline flavour: noise model and network events").
 # Load with wdf.config.Parameters.load_config("configs/offline_events.toml", ifo="H1", file=..., ...).
 # Every key not written here takes its default from wdf/config/defaults.toml.
 # Units: window and overlap in SAMPLES of the decimated stream; durations in seconds; frequencies in Hz.

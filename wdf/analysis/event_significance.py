@@ -303,8 +303,8 @@ class EventCalibration:
             # ends. Inside the sample the plug-in survival is kept untouched,
             # so the calibrated background stays exponential with unit rate by
             # construction; replacing the measured upper decade with a fitted
-            # slope was found to bend the bulk on recorded noise, whose tail is
-            # heavier than one exponential.
+            # slope bends the bulk wherever the noise's tail is heavier than
+            # one exponential, as recorded noise's is.
             scale = self.tail_scales[b] if b < len(self.tail_scales) else np.nan
             if np.isfinite(scale) and table.size:
                 # Anchored at the plug-in value of the largest measured event,

@@ -272,10 +272,11 @@ class wdfUnitDSWorker(object):
         # the measured spectrum of the same stretch, which is one fit
         # instead of two and weighs its error in decibels across the band
         # rather than in absolute power -- Burg has no incentive to fit an
-        # octave 60 dB below the one that carries the power, and on O4b
-        # strain it leaves the whitened spectrum a factor 2.9 low below
-        # 32 Hz. The autoregressive model is estimated and saved either
-        # way, so a run can be read back and compared against the other.
+        # octave 60 dB below the one that carries the power, so it can leave
+        # the whitened spectrum low at the bottom of the band, where the
+        # coloured spectrum is steepest. The autoregressive model is
+        # estimated and saved either way, so a run can be read back and
+        # compared against the other.
         model = str(getattr(self.par, "WhiteningModel", _W["WhiteningModel"])).lower()
         if model not in ("burg", "spectrum"):
             raise ValueError(

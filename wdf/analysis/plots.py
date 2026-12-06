@@ -70,7 +70,7 @@ def plot_glitchgram(ax, triggers, statistic="EnWDF", frequency="freqMean",
     The frequency is `freqMean`, the energy-weighted moment over every surviving
     tile. It is continuous only where a trigger's coefficients span more than one
     octave: within an octave every tile has the same band, so the moment collapses
-    onto that band's centre and a fifth of triggers land on a handful of values.
+    onto that band's centre and those triggers land on a handful of values.
     That is the transform's resolution and not an artefact of the estimator --
     a sub-octave number would be resolution the data does not carry.
 

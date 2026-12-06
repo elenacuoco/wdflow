@@ -496,7 +496,7 @@ def _chirp_pair(gate, lag, peak_gap):
 
 
 def test_the_whole_event_decides_the_match_not_one_instant():
-    """A lag of 8 ms with the two instants 88 ms apart, as in GW170814 H1-L1.
+    """A lag of 8 ms with the two instants 88 ms apart.
 
     Gated on the instants the pair is never compared; over the events' whole
     duration the two maps agree at the displacement the transient has.

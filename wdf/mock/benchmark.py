@@ -47,8 +47,8 @@ _B = defaults("mock.benchmark")
 _POPULATION = defaults("mock.dataset.chirp_mass_population")
 _TRACK = defaults("mock.waveforms.cbc_track")
 
-# Virgo's amplitude sensitivity relative to the LIGO detectors, as measured
-# and supplied for this benchmark.
+# Virgo's amplitude sensitivity relative to the LIGO detectors, as the
+# benchmark specifies it.
 V1_RELATIVE_SENSITIVITY = _B["v1_relative_sensitivity"]
 
 # The benchmark's configuration: ``[mock.benchmark]``, with the rate, the

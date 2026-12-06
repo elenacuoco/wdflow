@@ -171,7 +171,7 @@ def submission_name(kind: str, mdc: str, dataset: str, pipeline: str,
 
     :type kind: str
     :param kind: `triggers` or `segments`.
-    :param mdc: the challenge's label, such as `o4b-2`.
+    :param mdc: the challenge's label, such as `mdc-2`.
     :param dataset: the dataset's name, such as `short-0`.
     :param pipeline: the search's name; no underscore, since the underscore
         separates the fields of the name itself.

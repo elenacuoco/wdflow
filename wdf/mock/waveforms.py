@@ -305,8 +305,8 @@ def ccsn_polarisations(path, sample_rate=_MOCK["sample_rate"], high_pass_hz=_CCS
     """Plus and cross polarisations of one core-collapse supernova model.
 
     The file carries the time steps the simulation took, which are neither
-    uniform nor the analysis rate: on this catalogue they vary by more than an
-    order of magnitude within one waveform. Interpolating straight onto the
+    uniform nor the analysis rate: they can vary by more than an order of
+    magnitude within one waveform. Interpolating straight onto the
     analysis grid would fold everything above its Nyquist frequency back into
     the band, where it would be indistinguishable from signal. The series is
     therefore put first on a uniform grid fine enough to resolve the steps the
@@ -404,9 +404,9 @@ def ccsn_polarisations(path, sample_rate=_MOCK["sample_rate"], high_pass_hz=_CCS
         # The end alone. What the high pass leaves of the memory is there, and
         # nothing else: these files begin after the bounce, at the amplitude
         # the emission already has, so a ramp at the start would take the
-        # ringdown of the bounce with it --- on a fifth of this catalogue that
-        # ringdown reaches most of the waveform's peak inside the first twenty
-        # milliseconds. The first sample is small enough to leave alone.
+        # ringdown of the bounce with it, which can reach most of the
+        # waveform's peak within the first milliseconds. The first sample is
+        # small enough to leave alone.
         n_edge = min(int(round(float(taper_seconds) * fine_rate)),
                      max(len(columns[0]) // 2, 1))
         if n_edge > 1:

@@ -47,9 +47,6 @@ backward extension reaches into the past only.
 
 `ridge_waveform` inverts the coefficients under a path's cells and returns the
 waveform and its integrated energy.
-
-Ported from the catalogue's scripts/ridge_stage.py (cells, rolling z, DP) and
-scripts/ridge_v2.py (local alignment, allowance, drift, X-drop extension).
 """
 __author__ = "Elena Cuoco"
 __license__ = "GPL"

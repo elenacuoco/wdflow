@@ -90,16 +90,16 @@ def test_every_column_is_present_and_absence_is_the_agreed_value():
 
 
 def test_the_file_names_follow_the_challenge_and_refuse_what_it_forbids():
-    assert submission_name("triggers", "o4b-2", "short-0", "wdflow",
+    assert submission_name("triggers", "mdc-2", "short-0", "wdflow",
                            "26-08-12") == \
-        "triggers_o4b-2_short-0_wdflow_26-08-12.csv"
+        "triggers_mdc-2_short-0_wdflow_26-08-12.csv"
     # The underscore separates the fields of the name, so a field may not hold
     # one; upper case is forbidden outright.
     for bad in ("wdf_flow", "WDFlow"):
         with pytest.raises(ValueError, match="lower-case"):
-            submission_name("triggers", "o4b-2", "short-0", bad, "26-08-12")
+            submission_name("triggers", "mdc-2", "short-0", bad, "26-08-12")
     with pytest.raises(ValueError, match="YY-MM-DD"):
-        submission_name("triggers", "o4b-2", "short-0", "wdflow", "2026-08-12")
+        submission_name("triggers", "mdc-2", "short-0", "wdflow", "2026-08-12")
 
 
 def test_a_trigger_outside_every_segment_is_refused(tmp_path):
@@ -110,7 +110,7 @@ def test_a_trigger_outside_every_segment_is_refused(tmp_path):
     with pytest.raises(ValueError, match="outside every analysed segment"):
         write_submission(str(tmp_path), triggers,
                          [(1400001000.0, 1400002000.0)],
-                         mdc="o4b-2", dataset="short-0", pipeline="wdflow",
+                         mdc="mdc-2", dataset="short-0", pipeline="wdflow",
                          date="26-08-12")
 
 
@@ -124,7 +124,7 @@ def test_both_files_are_written_headerless_and_paired(tmp_path):
     table["gps_end"] = table.gps_start + 1.0
 
     segments = [(1399999999.0, 1400010000.0)]
-    paths = write_submission(str(tmp_path), table, segments, mdc="o4b-2",
+    paths = write_submission(str(tmp_path), table, segments, mdc="mdc-2",
                              dataset="short-0", pipeline="wdflow",
                              date="26-08-12")
 
