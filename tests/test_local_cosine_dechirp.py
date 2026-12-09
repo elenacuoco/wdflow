@@ -21,6 +21,26 @@ def test_local_cosine_is_orthonormal_and_inverted():
     np.testing.assert_allclose(local_cosine(x[0], M), c[0])
 
 
+@pytest.mark.parametrize("n, m, overlap", [(N, M, None), (N, M, M // 4), (N, M, 1), (M, M, None), (4096, 16, None)])
+def test_the_fold_is_the_edge_index_fold(n, m, overlap):
+    """The folding on the segments gives, to the bit, the folding on the edge indices."""
+    from scipy.fft import dct, idct
+    from wdf.analysis.local_cosine import _edges, bell
+    x = np.random.default_rng(1).standard_normal((3, n))
+    ov = m // 2 if overlap is None else overlap
+    r = bell(m, ov)
+    rp, rm = r[ov:], r[:ov][::-1]
+    right, left = _edges(n, m, ov)
+    y = x.copy()
+    y[:, right], y[:, left] = rp * x[:, right] + rm * x[:, left], rp * x[:, left] - rm * x[:, right]
+    c = dct(y.reshape(3, n // m, m), type=4, norm="ortho", axis=-1).transpose(0, 2, 1).reshape(3, n)
+    np.testing.assert_array_equal(local_cosine(x, m, overlap), c)
+    z = idct(c.reshape(3, m, n // m).transpose(0, 2, 1), type=4, norm="ortho", axis=-1).reshape(3, n)
+    v = z.copy()
+    v[:, right], v[:, left] = rp * z[:, right] - rm * z[:, left], rp * z[:, left] + rm * z[:, right]
+    np.testing.assert_array_equal(inverse_local_cosine(c, m, overlap), v)
+
+
 def test_local_cosine_equals_the_core():
     pytest.importorskip("py4tsa")
     from py4tsa.tsa import WaveletTransform
