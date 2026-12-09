@@ -64,6 +64,18 @@ def _edges(n, m, overlap):
     return (a + t) % n, (a - 1 - t) % n
 
 
+def _fold(Y, overlap, rp, rm):
+    """Fold in place the edges of the segments Y ``(windows, N / M, M)`` (circular):
+    right of edge j, sample ``jM + t``, takes ``rp x_r + rm x_l``; left of it,
+    sample ``jM - 1 - t``, takes ``rp x_l - rm x_r`` (the inverse: ``-rm``)."""
+    m = Y.shape[-1]
+    xr = Y[:, :, :overlap]
+    xl = np.roll(Y[:, :, m - overlap:], 1, axis=1)[:, :, ::-1]
+    right, left = rp * xr + rm * xl, rp * xl - rm * xr
+    Y[:, :, :overlap] = right
+    Y[:, :, m - overlap:] = np.roll(left, -1, axis=1)[:, :, ::-1]
+
+
 def local_cosine(x, m, overlap=None, iterations=DEFAULT_BELL_ITERATIONS):
     """The local cosine coefficients of one window or of many.
 
@@ -86,12 +98,9 @@ def local_cosine(x, m, overlap=None, iterations=DEFAULT_BELL_ITERATIONS):
     _check(n, m, overlap)
     r = bell(m, overlap, iterations)
     rp, rm = r[overlap:], r[:overlap][::-1]
-    right, left = _edges(n, m, overlap)
-    Y = X.copy()
-    xr, xl = X[:, right], X[:, left]
-    Y[:, right] = rp * xr + rm * xl
-    Y[:, left] = rp * xl - rm * xr
-    C = dct(Y.reshape(w, n // m, m), type=4, norm="ortho", axis=-1)
+    Y = X.reshape(w, n // m, m).copy()
+    _fold(Y, overlap, rp, rm)
+    C = dct(Y, type=4, norm="ortho", axis=-1)
     C = C.transpose(0, 2, 1).reshape(w, n)
     return C if x.ndim == 2 else C[0]
 
@@ -117,14 +126,11 @@ def inverse_local_cosine(c, m, overlap=None, iterations=DEFAULT_BELL_ITERATIONS)
     overlap = m // 2 if overlap is None else int(overlap)
     _check(n, m, overlap)
     segments = C.reshape(w, m, n // m).transpose(0, 2, 1)
-    Y = idct(segments, type=4, norm="ortho", axis=-1).reshape(w, n)
+    Y = idct(segments, type=4, norm="ortho", axis=-1)
     r = bell(m, overlap, iterations)
     rp, rm = r[overlap:], r[:overlap][::-1]
-    right, left = _edges(n, m, overlap)
-    X = Y.copy()
-    yr, yl = Y[:, right], Y[:, left]
-    X[:, right] = rp * yr - rm * yl
-    X[:, left] = rp * yl + rm * yr
+    _fold(Y, overlap, rp, -rm)
+    X = Y.reshape(w, n)
     return X if c.ndim == 2 else X[0]
 
 
