@@ -1046,7 +1046,7 @@ class _SymmetricTapsWhitening:
         :param data: input chunk, band-passed and decimated.
         :return: None
         """
-        values = np.array([data.GetY(0, i) for i in range(data.GetSize())])
+        values = data.to_array(0)
         if self._start is None:
             self._start, self._interval = data.GetStart(), data.GetSampling()
         self._buffer = np.concatenate([self._buffer, values * data.GetScale()])

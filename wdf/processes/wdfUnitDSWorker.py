@@ -330,7 +330,7 @@ class wdfUnitDSWorker(object):
                              "False")
         if model == "spectrum":
             learn = self._learn_stretch(gpsStart, gpsEnd)
-            samples = np.array([learn.GetY(0, i) for i in range(learn.GetSize())])
+            samples = learn.to_array(0)
             del learn
             if zero_phase == "magnitude":
                 whitening = MagnitudeWhitening.from_spectrum(

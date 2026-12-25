@@ -51,10 +51,7 @@ def SV_to_array(seqView):
     :param seqView: sequence view to read from (channel 0 only).
     :return: numpy.ndarray -- 1-D array of length `seqView.GetSize()`.
     """
-    y = np.zeros(seqView.GetSize())
-    for i in range(seqView.GetSize()):
-        y[i] = seqView.GetY(0, i)
-    return y
+    return seqView.to_array(0)
 
 
 def settling_length(sos, sampling, floor=_BP["settling_floor"], limit_s=_BP["settling_limit_s"]):

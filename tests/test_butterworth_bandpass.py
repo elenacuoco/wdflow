@@ -36,6 +36,9 @@ class _Block:
     def GetY(self, _channel, i):
         return self._samples[i]
 
+    def to_array(self, _channel):
+        return self._samples.copy()
+
 
 def read_back(view):
     return np.array([view.GetY(0, i) for i in range(view.GetSize())])

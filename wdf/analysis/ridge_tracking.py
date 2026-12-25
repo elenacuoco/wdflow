@@ -353,7 +353,7 @@ def dense_coefficients(x, basis, fs):
         view = array2SeqView(0.0, fs, n)
         view.Fill(0.0, row.copy())
         transform.Forward(view.SV)
-        out[i] = [view.SV.GetY(0, j) for j in range(n)]
+        out[i] = view.SV.to_array(0)
     return out
 
 

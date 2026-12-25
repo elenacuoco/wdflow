@@ -162,8 +162,7 @@ def worker_read_check(outdir, detectors, channel_suffix="MOCK-STRAIN",
             for gps in times:
                 block = SV()
                 FrameIChannel(ffl, channel, 1.0, float(gps)).GetData(block)
-                worker = np.array([block.GetY(0, i)
-                                   for i in range(block.GetSize())])
+                worker = block.to_array(0)
                 reference, _, _ = read_ffl(ffl, channel, float(gps),
                                            float(gps) + 1.0)
                 if worker.size != reference.size:

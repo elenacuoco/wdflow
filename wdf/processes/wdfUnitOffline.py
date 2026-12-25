@@ -55,7 +55,7 @@ SINGLE_DETECTOR_PROTECTION = "OFF (single detector: no other detector's census)"
 
 def _array(view):
     """A view's samples in its own units (values times its scale)."""
-    return np.array([view.GetY(0, i) for i in range(view.GetSize())]) * view.GetScale()
+    return view.to_array(0) * view.GetScale()
 
 
 class wdfUnitOffline(wdfUnitDSWorker):
@@ -256,9 +256,13 @@ class wdfUnitOffline(wdfUnitDSWorker):
         if model is not None and len(model):
             values = model.evaluate(out.GetStart(), 1.0 / out.GetSampling(), out.GetSize())
             if values is not None:
-                scale = out.GetScale()
-                for i in np.flatnonzero(values).tolist():
-                    out.FillPoint(0, i, out.GetY(0, i) - float(values[i]) / scale)
+                from py4tsa.tsa import SeqView_double_t as SV
+
+                scale, at = out.GetScale(), np.flatnonzero(values)
+                samples = out.to_array(0)
+                samples[at] -= np.asarray(values, dtype=float)[at] / scale
+                out = SV.from_array(out.GetStart(), out.GetSampling(), samples)
+                out.SetScale(scale)
         return out
 
     def census(self, segment):
