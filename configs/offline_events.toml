@@ -1,6 +1,6 @@
-# Offline WDF search with network events, on GWOSC strain: the zero-phase worker (wdf.processes.wdfUnitOnline,
+# Offline WDF search with network events: the zero-phase worker (wdf.processes.wdfUnitOnline,
 # WhiteningMode = "zerophase") run on each stretch with the noise models chosen before the search
-# (wdf.processes.noise_model, given as ARModelsFrom) and the M4 glitch atoms fitted on the stretch (GlitchAtomsFrom);
+# (wdf.processes.noise_model, given as ARModelsFrom) and the glitch atoms fitted on the stretch (GlitchAtomsFrom);
 # then stages 2-4 (wdf.analysis.network_driver.run_network) with the network events (wdf.analysis.network_events).
 # Load with wdf.config.Parameters.load_config("configs/offline_events.toml", ifo="H1", file=..., ...).
 # Every key not written here takes its default from wdf/config/defaults.toml.
@@ -9,7 +9,7 @@
 SearchName = "offline_events"   # name in every output file, so that two searches never overwrite each other
 run = "offline_events"          # output subfolder under outdir
 outdir = "./wdf_output/"        # output root; override per run
-sampling = 4096                 # input sampling rate, Hz (GWOSC strain)
+sampling = 4096                 # input sampling rate, Hz
 ResamplingFactor = 2            # decimation factor: 4096 Hz -> 2048 Hz
 len = 1.0                       # read block, s
 preWhite = 4                    # blocks of len whitened and discarded before the search (filter warm-up)
@@ -32,7 +32,7 @@ NoiseSpectralSegment = 4.0      # Welch segment of the frequency-domain rule, s
 NoiseSpectralAverage = "median" # how the frequency-domain rule combines its periodograms
 NoiseCheckRange = [0.8, 1.25]   # the whitening check: the ASD of the whitened stream over white in every octave band lies in this range
 
-# ---- M4 glitch subtraction, fitted on the stretch and given to the worker as GlitchAtomsFrom
+# ---- glitch subtraction, fitted on the stretch and given to the worker as GlitchAtomsFrom
 GlitchSubtraction = true        # glitches fitted with sine-Gaussians and subtracted before the AR fits on the stretch and the search
 GlitchMaxAtoms = 300            # most sine-Gaussians fitted to one glitch
 
@@ -41,7 +41,7 @@ window = 512                    # analysis window, samples (0.25 s)
 overlap = 128                   # overlap of consecutive windows, samples
 threshold = 2.5                 # EnWDF of a window above which it is a trigger
 ThresholdRule = "block"         # rule for the coefficients of a window
-MinFrequency = 20.0             # lowest frequency searched, Hz
+MinFrequency = 20.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
 
 # ---- stages 2-4 and the network events

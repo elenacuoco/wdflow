@@ -35,7 +35,7 @@ _D = defaults("mock.dataset")
 _R = defaults("mock.real_data")
 
 
-def measured_psd(strain, sample_rate, segment_s=_R["psd_segment_s"]):
+def measured_psd(strain, sample_rate, segment_s=_R["psd_segment_s"], average=_R["psd_average"]):
     """The one-sided power spectral density of a stretch of strain.
 
     :type strain: numpy.ndarray
@@ -44,6 +44,9 @@ def measured_psd(strain, sample_rate, segment_s=_R["psd_segment_s"]):
     :param sample_rate: samples per second.
     :type segment_s: float
     :param segment_s: length of the averaging segment, seconds.
+    :type average: str
+    :param average: ``"mean"`` or ``"median"`` of the segments; the median is
+        not moved by a transient in a few of them.
     :return: pycbc.types.FrequencySeries -- the density, on the frequency
         spacing the averaging segment implies. A series and not a pair of
         arrays: what consumes it interpolates onto the spacing a waveform
@@ -54,7 +57,7 @@ def measured_psd(strain, sample_rate, segment_s=_R["psd_segment_s"]):
 
     nperseg = int(round(segment_s * float(sample_rate)))
     frequency, density = welch(np.asarray(strain, dtype=float),
-                               fs=float(sample_rate), nperseg=nperseg)
+                               fs=float(sample_rate), nperseg=nperseg, average=average)
     return FrequencySeries(density, delta_f=float(frequency[1] - frequency[0]))
 
 

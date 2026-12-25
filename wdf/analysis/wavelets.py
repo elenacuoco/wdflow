@@ -4,7 +4,7 @@ transient produced them.
 
 A coefficient's place in the plane is a property of the basis that produced
 it, which the trigger records by name (`wave`), and of the window length and
-the rate. Two layouts exist:
+the rate. The layouts:
 
 - **The pyramid** (a mother's name alone, e.g. ``"DaubC8"``):
   `py4tsa.WaveletTransform` / GSL's `gsl_wavelet_transform` is a standard
@@ -29,8 +29,17 @@ the rate. Two layouts exist:
   of a row covers segment `j`, the samples `[j M, (j+1) M)`. Its geometry is
   that of the packet level of the same depth; the bell's overlap of `M / 2`
   on each side is not drawn (as a packet tile's filter leakage is not).
+- **A chirping local cosine basis** (``"ChirpCos<M>U<r>"`` or
+  ``"ChirpCos<M>D<r>"``; p4TSA's `ChirpRotation` followed by `LocalCos`):
+  the layout of ``LocalCos<M>``, each atom sweeping `r` rows per segment,
+  up (U) or down (D) in frequency (`chirp_rate`); `r` is an integer or a
+  decimal number (``"ChirpCos64U0.5"``).
+- **The Meyer wavelet basis** (``"Meyer"`` followed by its first band edge
+  `K` in DCT bins, e.g. ``"Meyer8"``): the layout of the pyramid above `K`;
+  the indices below `K` are one band, `[0, K)` bins, in time order
+  (`meyer_edge`).
 
-Either way the index alone places the coefficient once the layout is known,
+In every layout the index alone places the coefficient once the layout is known,
 and the layout is fixed for a given basis, `Ncoeff` and `fs`, the same for any
 input: this is a reading of the transform's layout, not something computed
 from the data. Band edges are nominal: a filter of finite length leaks across
@@ -45,21 +54,18 @@ exception: it thresholds coefficients with the Donoho-Johnstone *universal*
 threshold (Donoho & Johnstone 1994), a general, transient-shape-agnostic
 statistical rule (depends only on the noise scale and coefficient count, not
 on any assumed signal shape), then sums the surviving coefficients' energy.
-The intended longer-term consumer of the raw `wt*` values themselves is a
-downstream learned model (e.g. a normalizing flow) trained to estimate
-parameters directly from them -- `wavelet_energy_snr` is a principled interim
-statistic, not a replacement for that.
 
-Kept free of wdf/py4tsa imports, like the rest of wdfLib besides io.py --
-operates on plain numpy arrays / already-materialized `wt*` DataFrame
-columns, so it works offline on saved trigger CSVs without a wdf/py4tsa
-install.
+Kept free of py4tsa imports -- operates on plain numpy arrays /
+already-materialized `wt*` DataFrame columns, so it works offline on saved
+trigger files without a py4tsa install.
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
-from wdf.config.constants import PERCENT
+from wdf.config.constants import CHIRP_RATE_DIGITS, PERCENT
 from wdf.config.defaults import defaults
 
 _W = defaults("wavelets")
@@ -79,6 +85,72 @@ def _local_cosine_segment(name: str) -> int:
     return m
 
 
+CHIRP_COSINE = "ChirpCos"
+#: What follows ``ChirpCos`` in a name: the segment length, U or D, the rate.
+_CHIRP_NAME = re.compile(r"([1-9][0-9]{0,8})([UD])((?:0|[1-9][0-9]*)(?:\.[0-9]+)?)")
+
+
+def _chirp_cosine(name: str) -> tuple[int, float]:
+    """The segment length M and the signed rate of a ``ChirpCos<M>U<r>`` or
+    ``ChirpCos<M>D<r>`` name, checked as p4TSA does: rows of the local cosine
+    basis of segment M per segment, positive for U (rising), negative for D."""
+    match = _CHIRP_NAME.fullmatch(name[len(CHIRP_COSINE):])
+    rate = float(match[3]) if match and len(match[3].replace(".", "")) <= CHIRP_RATE_DIGITS else 0.0
+    if rate <= 0.0:
+        raise ValueError(f"basis {name!r}: ChirpCos takes a segment length, U or D and a rate above 0, "
+                         "as ChirpCos64U1 or ChirpCos64U0.5")
+    m = int(match[1])
+    if m < 2 or m & (m - 1):
+        raise ValueError(f"basis {name!r}: the segment length must be a power of 2, at least 2")
+    return m, rate if match[2] == "U" else -rate
+
+
+def chirp_rate(wave) -> float:
+    """The chirp rate a basis name declares, in rows per segment: the signed
+    rate of a ``ChirpCos`` name (p4TSA's `ChirpRotation`), 0 for every other
+    basis and for a depth given as an integer.
+
+    An atom of ``ChirpCos<M>U<r>`` sweeps ``r fs / (2M)`` Hz in ``M / fs``
+    seconds, that is ``r fs^2 / (2 M^2)`` Hz/s.
+
+    :type wave: str, int or None
+    :param wave: the basis name a trigger records, or a packet depth.
+    :return: float -- rows per segment, positive for a rising frequency.
+    """
+    name = "" if wave is None or isinstance(wave, (int, np.integer)) else str(wave)
+    return _chirp_cosine(name)[1] if name.startswith(CHIRP_COSINE) else 0.0
+
+
+MEYER = "Meyer"
+
+
+def meyer_edge(wave) -> int:
+    """The first band edge a ``Meyer<K>`` name declares, in DCT bins (bin n is
+    ``n fs / (2 window)`` Hz), checked as p4TSA does; 0 for every other basis
+    and for a depth given as an integer.
+
+    Above K the coefficients of the Meyer basis have the layout of the
+    pyramid, so `packet_depth` is 0 for it; the indices below K are one Meyer
+    band, [0, K), in time order, which `coeff_freq_bands` and
+    `coeff_time_bounds` place when they are given the name. A function given
+    the depth only places them on the pyramid's lowest levels.
+
+    :type wave: str, int or None
+    :param wave: the basis name a trigger records, or a packet depth.
+    :return: int -- K, a power of 2, or 0.
+    """
+    name = "" if wave is None or isinstance(wave, (int, np.integer)) else str(wave)
+    if not name.startswith(MEYER):
+        return 0
+    digits = name[len(MEYER):]
+    if not digits.isdigit() or digits[0] == "0":
+        raise ValueError(f"basis {name!r}: Meyer takes its first band edge in DCT bins, as Meyer8")
+    k = int(digits)
+    if k < 2 or k & (k - 1):
+        raise ValueError(f"basis {name!r}: the first band edge must be a power of 2, at least 2")
+    return k
+
+
 def packet_depth(wave) -> int:
     """The wavelet-packet depth a basis name declares, 0 for the pyramid.
 
@@ -86,7 +158,9 @@ def packet_depth(wave) -> int:
     transform, or a mother followed by ``P`` and a depth for that uniform
     level of its packet tree, as p4TSA's `WDF2Classify.SetBases` reads it,
     or ``LocalCos`` followed by a segment length M for the local cosine basis,
-    whose layout is that of the packet level of depth log2 M.
+    whose layout is that of the packet level of depth log2 M, or
+    ``ChirpCos<M>U<r>`` / ``ChirpCos<M>D<r>`` for the chirping local cosine
+    basis, which has the layout of ``LocalCos<M>`` (`chirp_rate` gives r).
 
     Every function of this module that takes a `wave` reads it through here,
     so an integer depth may stand for a name wherever only the layout matters.
@@ -106,6 +180,11 @@ def packet_depth(wave) -> int:
             raise ValueError(f"a packet depth cannot be negative, got {wave}")
         return int(wave)
     name = str(wave)
+    if name.startswith(MEYER):
+        meyer_edge(name)
+        return 0
+    if name.startswith(CHIRP_COSINE):
+        return int(_chirp_cosine(name)[0]).bit_length() - 1
     if name.startswith(LOCAL_COSINE):
         return int(_local_cosine_segment(name)).bit_length() - 1
     at = name.rfind("P")
@@ -121,13 +200,21 @@ def mother_wavelet(wave: str) -> str:
     """The mother a basis name is built on: the name without its packet depth.
 
     For a local cosine name (``"LocalCos128"``) it is ``"LocalCos"``, the
-    `py4tsa.WaveletTransform` mode, whose depth is log2 of the segment.
+    `py4tsa.WaveletTransform` mode, whose depth is log2 of the segment; for a
+    chirping one (``"ChirpCos64U1"``) it is ``"ChirpCos"``, which also takes
+    `chirp_rate`.
 
     :type wave: str
     :param wave: the basis name a trigger records.
     :return: str -- the mother's name, as `py4tsa.WaveletTransform` calls it.
     """
     name = str(wave)
+    if name.startswith(MEYER):
+        meyer_edge(name)
+        return MEYER
+    if name.startswith(CHIRP_COSINE):
+        _chirp_cosine(name)
+        return CHIRP_COSINE
     if name.startswith(LOCAL_COSINE):
         _local_cosine_segment(name)
         return LOCAL_COSINE
@@ -151,6 +238,14 @@ def packet_depths(waves) -> np.ndarray:
 def _packet_check(n_coeff: int, depth: int) -> None:
     if (1 << depth) > n_coeff:
         raise ValueError(f"a packet depth of {depth} exceeds log2 of a window of {n_coeff}")
+
+
+def _meyer_check(n_coeff: int, wave) -> int:
+    """`meyer_edge` of a name, checked against the window; 0 for another basis."""
+    edge = meyer_edge(wave)
+    if edge >= n_coeff:
+        raise ValueError(f"the first band edge of {wave!r} is not below a window of {n_coeff}")
+    return edge
 
 
 def coeff_levels(n_coeff: int, wave=None) -> tuple[np.ndarray, np.ndarray]:
@@ -197,7 +292,10 @@ def coeff_freq_bands(n_coeff: int, fs: float, wave=None) -> tuple[np.ndarray, np
     exactly and contiguously within each band of the layout.
 
     For the pyramid the band doubles each octave level; for a packet level of
-    depth `D` every band is `fs / 2^(D+1)` wide, in frequency order.
+    depth `D` every band is `fs / 2^(D+1)` wide, in frequency order. For a
+    ``ChirpCos`` name the band is the one the chirping tile covers in the
+    window over its segment (not contiguous: the tiles of a row follow the
+    sweep, wrapped modulo fs / 2).
 
     :type n_coeff: int
     :param n_coeff: window length, a power of 2.
@@ -212,11 +310,30 @@ def coeff_freq_bands(n_coeff: int, fs: float, wave=None) -> tuple[np.ndarray, np
         _packet_check(n_coeff, depth)
         band = np.arange(n_coeff) // (n_coeff >> depth)
         width = fs / 2.0 ** (depth + 1)
+        rate = chirp_rate(wave)
+        if rate:
+            # Row k of ChirpCos is the frequency after the rotation; in the
+            # window the tile of segment j is the row's band moved by
+            # alpha (t - t_mid) and swept by |rate| rows over the segment,
+            # wrapped modulo fs / 2 as the rotation wraps it. The band given
+            # is the one the tile covers over its segment; where it crosses
+            # fs / 2 it is cut there.
+            segment = n_coeff >> (int(np.log2(n_coeff)) - depth)
+            start = (np.arange(n_coeff) % (n_coeff >> depth)) * segment
+            alpha = rate * fs ** 2 / (2.0 * segment ** 2)
+            t_mid = 0.5 * (n_coeff - 2) / fs
+            shift = alpha * np.stack([start / fs - t_mid, (start + segment) / fs - t_mid])
+            f_lo = np.mod(band * width + shift.min(axis=0), fs / 2.0)
+            f_hi = np.minimum(f_lo + width * (1.0 + abs(rate)), fs / 2.0)
+            return f_lo, f_hi
         return band * width, (band + 1) * width
     J = int(np.log2(n_coeff))
     level, _ = coeff_levels(n_coeff)
     f_lo = np.where(level < 0, 0.0, fs / 2.0 ** (J - level + 1))
     f_hi = np.where(level < 0, fs / 2.0 ** (J + 1), fs / 2.0 ** (J - level))
+    edge = _meyer_check(n_coeff, wave)
+    if edge:
+        f_lo[:edge], f_hi[:edge] = 0.0, edge * fs / (2.0 * n_coeff)
     return f_lo, f_hi
 
 
@@ -247,6 +364,10 @@ def coeff_time_bounds(n_coeff: int, fs: float, wave=None) -> tuple[np.ndarray, n
     block = n_coeff / (2.0 ** lvl)
     t_lo = np.where(level < 0, 0.0, position * block / fs)
     t_hi = np.where(level < 0, n_coeff / fs, (position + 1) * block / fs)
+    edge = _meyer_check(n_coeff, wave)
+    if edge:
+        step = n_coeff / edge / fs
+        t_lo[:edge], t_hi[:edge] = np.arange(edge) * step, (np.arange(edge) + 1) * step
     return t_lo, t_hi
 
 

@@ -27,12 +27,12 @@ Default is the value of every table of the defaults file holding the key
 shipped configurations' comment. The six columns that follow are the shipped configurations, a value set per
 detector given as `H1/L1/V1`; -- is a key the file does not set.
 
-| Key | Default | Unit | online | online zero-phase | online zero-phase track | offline | offline C20 | offline events | Meaning |
+| Key | Default | Unit | online | online zero-phase | online zero-phase track | offline | offline 20 Hz | offline events | Meaning |
 |---|---|---|---|---|---|---|---|---|---|
 | `SearchName` | `"online"` (`[worker.online.causal]`)<br>`"online_zerophase"` (`[worker.online.zerophase]`)<br>`"AllSky"` (`[alerts]`) | name | `"online"` | `"online_zerophase"` | `"online_zerophase_track"` | `"offline"` | `"offline_c20"` | `"offline_events"` | name in every output file, so that two searches never overwrite each other |
 | `run` | required |  | `"online"` | `"online_zerophase"` | `"online_zerophase_track"` | `"offline"` | `"offline_c20"` | `"offline_events"` | output subfolder under outdir |
 | `outdir` | required |  | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | output root; override per run |
-| `ResamplingFactor` | `1` | - | `2` | `2` | `2` | `2` | `2` | `2` | decimation factor: 4096 Hz GWOSC strain -> 2048 Hz (use 8 for 16384 Hz) |
+| `ResamplingFactor` | `1` | - | `2` | `2` | `2` | `2` | `2` | `2` | decimation factor: 4096 Hz -> 2048 Hz (use 8 for 16384 Hz) |
 | `len` | required |  | `1.0` | `1.0` | `1.0` | `120.0` | `120.0` | `1.0` | read block, s: the latency granularity of every output |
 | `preWhite` | required |  | `4` | `4` | `4` | `4` | `4` | `4` | warm-up whitened and discarded before the search starts: online preWhite blocks of len (AnalysisStart = first model + preWhite * len), offline preWhite s |
 | `BandPassFilter` | `"cheby2"` | name | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | high-pass and low-pass Butterworth cascade, no zeros inside the band |
@@ -53,7 +53,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `ARFitOwnLevelCheck` | `false` | bool | `false` | `false` | `false` | -- | -- | -- | also require each octave's power through the stretch's own new model within ARFitOwnLevelRatio of white (first fit, refits, sub-stretches) |
 | `ARFitOwnLevelRatio` | unset | - | `4.0` | `4.0` | `4.0` | -- | -- | -- | largest octave power over white (and smallest, 1 / it) through the new model; default ARFitLevelRatio |
 | `ARModelsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of another run's ARModels-<ifo>-Search<name>.h5: apply its noise models at its switch times, no fit of its own (e.g. an injection run reusing its background run); "" = fit as above |
-| `GlitchAtomsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of an offline run's GlitchAtoms-Search<name>.csv (M4, same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted |
+| `GlitchAtomsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of an offline run's GlitchAtoms-Search<name>.csv (same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted |
 | `ARWarmup` | unset | samples | 3000/3000/16000 | 3000/3000/16000 | 3000/3000/16000 | -- | -- | -- | samples of past the new filter runs over before it whitens (at least ARorder) |
 | `window` | required |  | `1024` | `1024` | `1024` | `1024` | `1024` | `512` | analysis window, samples (0.5 s at 2048 Hz) |
 | `overlap` | required |  | `256` | `256` | `256` | `256` | `256` | `128` | overlap of consecutive windows, samples |
@@ -62,7 +62,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `BlockLength` | `0` | count | `0` | `0` | `0` | `0` | `0` | -- | block rule's L, coefficients; 0 = round(ln window) = 7 at 1024 |
 | `BlockLambda` | unset | - | `4.505` | `4.505` | `4.505` | `4.505` | `4.505` | -- | block rule's lambda (calibrated for L about 7) |
 | `BlockRemainder` | unset | name | `"merge"` | `"merge"` | `"merge"` | `"merge"` | `"merge"` | -- | a run's short remainder joins the block before it |
-| `MinFrequency` | unset | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | coefficients whose tile lies at or below 16 Hz leave sigma, the block rule and EnWDF |
+| `GlitchCensusLow` | unset | Hz | `16.0` | -- | -- | `16.0` | `16.0` | -- | lowest census octave, Hz (MinFrequency is unset: the causal whitening has no low-frequency cut) |
 | `Bases` | unset | name | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | wavelet competition of each window |
 | `GlitchLabel` | `"census"` | name | `"census"` | `"census"` | `"census"` | -- | -- | -- | label of a trigger (kept either way): "census" = "glitch" when its window meets a transient of the causal census of the whitened stream; "bases" = won by GlitchLabelBases |
 | `GlitchLabelBases` | `["Haar", "DaubC4"]` | name | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | -- | -- | -- | with GlitchLabel = "bases": a trigger won by one of these bases is labelled "glitch" |
@@ -85,7 +85,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `RidgeBackgroundMinimum` | `64.0` | s | `64.0` | `64.0` | `64.0` | `64.0` | `64.0` | -- | past background needed before a slot is scored, s |
 | `RidgeBackgroundClip` | `5.0` | - | `5.0` | `5.0` | `5.0` | `5.0` | `5.0` | -- | background sigma clipping, standard deviations |
 | `RidgeBackgroundIterations` | `3` | count | `3` | `3` | `3` | `3` | `3` | -- | clipping iterations |
-| `RidgeLambda` | unset | 1/octave | `0.502` | `0.502` | `0.502` | `0.502` | `0.502` | -- | penalty per octave beyond the allowance: 1 / (2.262 - 0.27), ridge v2 |
+| `RidgeLambda` | unset | 1/octave | `0.502` | `0.502` | `0.502` | `0.502` | `0.502` | -- | penalty per octave beyond the allowance: 1 / (2.262 - 0.27) |
 | `RidgeAllowance` | `0.27` | octaves | `0.27` | `0.27` | `0.27` | `0.27` | `0.27` | -- | free move per slot, octaves (fastest inspiral sweep, IMRPhenomD Mc 1-30) |
 | `RidgeDrift` | unset | - | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | -- | per-cell drift b: calibrated once on the past background |
 | `RidgeXDrop` | unset | - | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | -- | episode X-drop: calibrated with b |
@@ -151,6 +151,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `ZeroPhaseFilter` | `"root"` (`[worker]`)<br>`"truncated"` (`[worker.online.zerophase]`) | name | -- | `"truncated"` | `"truncated"` | `"truncated"` | `"truncated"` | -- | TruncatedWhitening: the model's inverse ASD truncated to ZeroPhaseDuration (fixed support, fixed latency) |
 | `ZeroPhaseDuration` | unset | s | -- | --/--/32.0 | --/--/32.0 | --/--/32.0 | --/--/32.0 | `16.0` | truncation of the whitening filter, s; reads ahead half of it, 8 s; V1 overrides below |
 | `HoldOutsideBand` | `false` | bool | -- | `false` | `false` | `false` | `false` | -- | whiten the full band (the whitening also inverts the band-pass), as offline |
+| `MinFrequency` | unset | Hz | -- | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it |
 | `AREstimationOffset` | `50.0` | s | -- | -- | -- | `50.0` | `50.0` | -- | fit stretch start, s after the segment start (a quiet stretch: choose per segment) |
 | `WhiteningModel` | `"burg"` | name | -- | -- | -- | `"burg"` | `"burg"` | -- | the whitening is built from the Burg AR model |
 | `GlitchSubtraction` | `false` | bool | -- | -- | -- | `true` | `true` | `true` | subtract whitened sine-Gaussians fitted to the loud transients |
@@ -158,16 +159,15 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `GlitchFrequencyCount` | `40` | count | -- | -- | -- | `40` | `40` | -- | bank frequencies, log-spaced from LowFrequencyCut |
 | `GlitchTopFraction` | `0.83984375` | fraction of Nyquist | -- | -- | -- | `0.83984375` | `0.83984375` | -- | top bank frequency over the decimated Nyquist (860 Hz at 2048 Hz) |
 | `GlitchAtomCutTau` | `5.0` | - | -- | -- | -- | `5.0` | `5.0` | -- | atoms cut at this many tau on each side |
-| `GlitchCensusLow` | unset | Hz | -- | -- | -- | `16.0` | `16.0` | -- | lowest census octave, Hz (= MinFrequency) |
 | `GlitchExtentLow` | unset | Hz | -- | -- | -- | `64.0` | `64.0` | -- | lowest octave a transient's extent is read from, Hz (skips the whitening's memory) |
 | `GlitchStopSNR` | `6.0` | - | -- | -- | -- | `6.0` | `6.0` | -- | the pursuit stops when the best atom is below this whitened SNR |
 | `GlitchMaxAtoms` | `100` | count | -- | -- | -- | `100` | `100` | `300` | ... or after this many atoms per seed |
 | `GlitchOctaveOrder` | `8` | count | -- | -- | -- | `8` | `8` | -- | Butterworth order of the census's octave filters |
-| `GlitchCleanFitStretch` | `true` | bool | -- | -- | -- | `true` | `true` | -- | the AR fit stretch is cleaned by M4 and refitted when it holds a transient |
+| `GlitchCleanFitStretch` | `true` | bool | -- | -- | -- | `true` | `true` | -- | the AR fit stretch is cleaned by the glitch subtraction and refitted when it holds a transient |
 | `GlitchProtectCoincident` | `true` | bool | -- | -- | -- | `true` | `true` | -- | a seed in two or more detectors within light travel + jitter is NOT subtracted |
 | `GlitchCoincidenceJitter` | `0.01` | s | -- | -- | -- | `0.01` | `0.01` | -- | added to the light travel time, s |
 | `RidgeWaveforms` | `10` | count | -- | -- | -- | `10` | `10` | -- | candidates whose waveform energy is computed |
-| `sampling` | required |  | -- | -- | -- | -- | `4096` | `4096` | input sampling rate, Hz (GWOSC strain; override with ResamplingFactor for another rate) |
+| `sampling` | required |  | -- | -- | -- | -- | `4096` | `4096` | input sampling rate, Hz (override with ResamplingFactor for another rate) |
 | `NoiseModel` | `"worker"` | name | -- | -- | -- | -- | -- | `"quiet"` | first rule: the latest clean learn s before the stretch (every DQ bit good, no hardware injection, no transient second) |
 | `NoiseModelFallback` | `["piecewise", "spectral"]` | name | -- | -- | -- | -- | -- | `["piecewise", "spectral"]` | then the AR on the stretch's own pieces of learn s, then the frequency-domain rule; none passes: the detector is "failed" and left out of the network events |
 | `NoiseLookback` | `21600.0` | s | -- | -- | -- | -- | -- | `21600.0` | how far back the clean stretch may be, s (6 h) |
@@ -221,17 +221,22 @@ default of a library argument or setting of the module the table is named after.
 | `Bases` | unset | name | wavelet bases competing for each window; unset: p4TSA WDF2Classify's own list |
 | `BlockLambda` | unset | - | lambda of the block rule; unset: p4TSA's value (4.505, calibrated for L about 7) |
 | `BlockRemainder` | unset | name | how the block rule treats a run's short remainder ("merge"); unset: p4TSA's own handling, no call made |
-| `MinFrequency` | unset | Hz | tiles at or below this frequency leave sigma, the block rule and EnWDF; unset or 0: none |
+| `UniversalFactor` | `1.0` | - | factor of the universal threshold factor sqrt(2 ln N) sigma of the dohonojohnston and cuoco rules |
+| `TieBreak` | `"later"` | name | which of two bases with the same window statistic wins (later or earlier in the list of Bases) |
+| `ClockTolerance` | `0.5` | samples | how far the start of a chunk may lie from the end of the buffered data and still continue them |
+| `StatisticDivisor` | `2.0` | - | divisor d of the window statistic sqrt(E) / (d sigma) of WDF2Reconstruct (wdf.processes.wdf.reconstruct_search) |
+| `MinFrequency` | unset | Hz | low-frequency cut of the whitened stream: the truncated whitening's response is 0 at and below it; unset or 0: none |
+| `MinFrequencyTransition` | unset | Hz | width of the raised cosine above MinFrequency over which the cut rises to 1; unset: [whitening.zero_phase] band_blend_hz |
 
 ### `[worker.offline]`
 
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `BandPassPhase` | `"zero"` | name | band-pass phase of the offline worker (only zero is accepted) |
-| `GlitchSubtraction` | `false` | bool | M4 sine-Gaussian glitch subtraction before the whitening |
+| `GlitchSubtraction` | `false` | bool | sine-Gaussian glitch subtraction before the whitening |
 | `Ridge` | `false` | bool | ridge over the segment's whitened stream |
-| `GlitchCleanFitStretch` | `true` | bool | with M4, clean the noise-model fit stretch of census transients and fit again |
-| `GlitchRejectFitStretch` | `false` | bool | with M4, refuse a fit stretch that still holds transients after cleaning |
+| `GlitchCleanFitStretch` | `true` | bool | with glitch subtraction, clean the noise-model fit stretch of census transients and fit again |
+| `GlitchRejectFitStretch` | `false` | bool | with glitch subtraction, refuse a fit stretch that still holds transients after cleaning |
 | `RidgeWaveforms` | `10` | count | highest-ranked ridge candidates whose integrated energy is computed |
 | `slot_grid_tolerance` | `1e-06` | - | largest fractional slot offset accepted when aligning the detectors' cell maps (numerical setting) |
 
@@ -702,7 +707,7 @@ default of a library argument or setting of the module the table is named after.
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `HrssEstimate` | `false` | bool | estimate each event's hrss from its reconstruction and the workers' noise models |
-| `HrssLowFrequency` | `"MinFrequency"` | Hz | lower edge of the hrss band; "MinFrequency" for the run's MinFrequency (or its low-frequency cut) |
+| `HrssLowFrequency` | `"MinFrequency"` | Hz | lower edge of the hrss band; "MinFrequency" for the top of the whitening low-frequency cut (MinFrequency + MinFrequencyTransition), LowFrequencyCut without one |
 | `HrssHighFrequency` | `"lowpass"` | Hz | upper edge of the hrss band; "lowpass" for the band-pass's cutoff frequency |
 | `HrssBandPassCorrection` | `true` | bool | divide the band-pass's power gain out of the strain |
 | `grid_filter_lengths` | `4` | count | filter lengths the FFT grid holds beyond the series, so the inverse filter does not wrap onto the event |
@@ -803,6 +808,38 @@ default of a library argument or setting of the module the table is named after.
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `tolerance_s` | `0.5` | s | how far outside its window a trigger may still claim an injection (edge_labels_from_injections) |
+
+### `[flow]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `channels` | `[32, 64, 128, 256, 256]` | count | output channels of the convolutions of PosteriorFlow's embedding |
+| `kernels` | `[16, 16, 8, 8, 4]` | samples | kernels of the convolutions |
+| `strides` | `[4, 4, 4, 4, 2]` | samples | strides of the convolutions |
+| `groups` | `8` | count | groups of the normalisation after each convolution |
+| `context` | `256` | count | size of the context vector the flow is conditioned on |
+| `transforms` | `8` | count | spline transforms of the flow |
+| `bins` | `8` | count | bins of each spline |
+| `hidden` | `[512, 512, 512]` | count | hidden layers of the network of each transform |
+| `seed` | `0` | - | torch seed of the initial weights |
+| `samples` | `2048` | count | posterior draws per window (PosteriorFlow.draws, most_probable) |
+| `batch` | `32` | count | windows given to the network at once when drawing |
+
+### `[flow.training]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `batch` | `256` | count | examples of a batch |
+| `epochs` | `60` | count | passes of train_flow, each followed by a validation |
+| `steps` | `500` | count | batches of an epoch |
+| `learning_rate` | `0.0005` | - | largest rate of the one-cycle schedule |
+| `weight_decay` | `0.0001` | - | weight decay of AdamW |
+| `gradient_clip` | `5.0` | - | largest norm of the gradient |
+| `seed` | `0` | - | seed of the training batches |
+| `validation_seed` | `7` | - | seed of the validation batches and draws, the same at every epoch |
+| `validation_batches` | `16` | count | batches of a validation |
+| `validation_samples` | `256` | count | posterior draws per validation window |
+| `coverage` | `0.9` | - | probability of the central interval whose coverage the validation measures |
 
 ### `[anomaly]`
 
@@ -956,6 +993,9 @@ default of a library argument or setting of the module the table is named after.
 | `inclination` | `0.0` | rad | inclination of a generated compact binary |
 | `f_lower` | `20.0` | Hz | starting frequency of a generated compact binary |
 | `approximant` | `"IMRPhenomD"` | name | pycbc time-domain approximant of a generated compact binary |
+| `coa_phase` | `0.0` | rad | coalescence phase of a generated compact binary |
+| `taper_s` | `0.0` | s | half-cosine rise at the start of a generated compact binary; 0: none |
+| `taper_fraction` | `0.1` | - | the rise is no longer than this fraction of the waveform |
 
 ### `[mock.waveforms.cbc_track]`
 
@@ -1126,6 +1166,7 @@ default of a library argument or setting of the module the table is named after.
 | `edge_pad` | `400.0` | s | span kept free of injections at each end of recorded strain |
 | `low_frequency_cutoff` | `20.0` | Hz | low edge of the band injection SNRs are counted in on recorded strain |
 | `psd_segment_s` | `8.0` | s | Welch averaging segment of the measured spectrum of recorded strain |
+| `psd_average` | `"mean"` | name | average of the Welch segments: "mean" or "median" |
 
 ### `[mock.validation]`
 
@@ -1182,3 +1223,12 @@ default of a library argument or setting of the module the table is named after.
 | `CompletionMarginSegments` | `4` | count | segments of a cosine-packet or local cosine basis transformed beyond the mask on each side |
 | `CompletionWaveletMargin` | `0.5` | s | the same margin for a p4TSA wavelet |
 | `log_floor_hz` | `0.001` | Hz | smallest frequency a logarithm is taken of in the mask's geometry (a floor against log(0)) |
+
+### `[whitening_response]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `margin_s` | `1.0` | s | kept on each side of the impulse beyond half the whitening filter, for the conditioning |
+| `taps` | `1025` | samples | length of the band-limited impulse at the raw rate, odd |
+| `kaiser_beta` | `10.0` | - | Kaiser window of the band-limited impulse |
+| `amplitude` | `1e-21` | strain | amplitude of the impulse; the response is kept per unit strain |

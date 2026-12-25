@@ -16,7 +16,7 @@ from py4tsa.tsa import WDF2Classify, EventFullFeatured
 from wdf.observers.observable import Observable
 from wdf.config import Parameters
 from wdf.config.Parameters import threshold_rule
-from wdf.config.defaults import parameter
+from wdf.config.defaults import defaults, parameter
 
 
 def use_bases(classify, bases):
@@ -26,7 +26,12 @@ def use_bases(classify, bases):
     followed by ``P`` and a depth for that uniform level of its wavelet-packet
     tree (``"Coif1P6"``, `wdf.analysis.wavelets.packet_depth`), or
     ``LocalCos`` followed by a segment length M for the local cosine basis
-    (``"LocalCos128"``; under the block rule M <= window / round(ln window)).
+    (``"LocalCos128"``; under the block rule M <= window / round(ln window)),
+    or ``ChirpCos<M>U<r>`` / ``ChirpCos<M>D<r>`` for the chirping local cosine
+    basis whose atoms rise / fall by r rows per segment, r an integer or a
+    decimal number (``"ChirpCos64U1"``, ``"ChirpCos64U0.5"``), or ``Meyer`` followed by its first band
+    edge K in DCT bins for the Meyer wavelet basis (``"Meyer8"``,
+    `wdf.analysis.wavelets.meyer_edge`).
 
     :type classify: py4tsa.tsa.WDF2Classify
     :param classify: the search whose candidates are replaced.
@@ -49,12 +54,15 @@ def use_bases(classify, bases):
 def use_min_frequency(classify, f_min, fs):
     """Leave the coefficients at or below `f_min` out of the competition.
 
+    For a stream that was not cut in the whitening. `wdf` and the segment
+    workers do not call it: the run's `MinFrequency` cuts the whitened stream
+    (`wdf.config.Parameters.whitening_cut`).
+
     Every candidate drops the coefficients whose tile's upper frequency edge
     is <= `f_min`, read on its own layout (pyramid levels, packet bands,
     LocalCos rows): they are out of the window's noise scale, out of the block
     rule and out of EnWDF, and the trigger holds zeros there (p4TSA
-    `WDF2Classify.SetMinFrequency`). At a window of 1024 and 2048 Hz, 16 Hz
-    drops pyramid indices 0-15 and LocalCos128 rows 0-1.
+    `WDF2Classify.SetMinFrequency`).
 
     :type classify: py4tsa.tsa.WDF2Classify
     :param classify: the search to restrict.
@@ -72,8 +80,8 @@ def use_min_frequency(classify, f_min, fs):
         return 0.0
     if not hasattr(classify, "SetMinFrequency"):
         raise RuntimeError(
-            f"the installed py4tsa has no WDF2Classify.SetMinFrequency; MinFrequency {f_min} Hz needs "
-            "p4TSA feature/cosine-packets d335d33 or later")
+            f"the installed py4tsa has no WDF2Classify.SetMinFrequency, which a minimum frequency of "
+            f"{f_min} Hz needs; install a later release")
     classify.SetMinFrequency(f_min, float(fs))
     return f_min
 
@@ -81,9 +89,8 @@ def use_min_frequency(classify, f_min, fs):
 def use_block(classify, length, lam):
     """Set the block rule's length L and its lambda in every candidate.
 
-    L is in coefficients, 0 for round(ln window) (Cai's choice, p4TSA's
-    default); lambda is the energy threshold in units of L sigma^2, 4.505 in
-    p4TSA (calibrated for L of about 7). Called before the bases are set, so
+    L is in coefficients, 0 for round(ln window) (Cai 1999); lambda is the
+    energy threshold in units of L sigma^2. Called before the bases are set, so
     that `SetBases` checks its bands against the L in force.
 
     :type classify: py4tsa.tsa.WDF2Classify
@@ -103,8 +110,8 @@ def use_block(classify, length, lam):
                 if has else (None, None))
     if not has:
         raise RuntimeError(
-            "the installed py4tsa has no WDF2Classify.SetBlock; BlockLength and BlockLambda need "
-            "p4TSA feature/cosine-packets a6e8d3e or later")
+            "the installed py4tsa has no WDF2Classify.SetBlock, which BlockLength and BlockLambda "
+            "need; install a later release")
     length = 0 if length is None else int(length)
     lam = float(classify.GetBlockLambda()) if lam is None else float(lam)
     classify.SetBlock(length, lam)
@@ -140,10 +147,92 @@ def use_block_remainder(classify, mode):
         return mode
     if not hasattr(classify, "SetBlockRemainder"):
         raise RuntimeError(
-            f"the installed py4tsa has no WDF2Classify.SetBlockRemainder; BlockRemainder {mode!r} needs "
-            "p4TSA feature/cosine-packets 5aeba62 or later")
+            f"the installed py4tsa has no WDF2Classify.SetBlockRemainder, which BlockRemainder {mode!r} "
+            "needs; install a later release")
     classify.SetBlockRemainder(mode)
     return mode
+
+
+def use_setting(search, key, value):
+    """Set one value of a p4TSA search through ``Set<key>`` and read it back.
+
+    :type search: py4tsa.tsa.WDF2Classify or py4tsa.tsa.WDF2Reconstruct
+    :param search: the search to set.
+    :type key: str
+    :param key: the configuration key, the name of the setter without `Set`.
+    :param value: the value, of the type of the default in ``[search]``.
+    :return: the value in force. With a py4tsa without the setter the default
+        needs no call, being the value the core uses.
+    :raises RuntimeError: if another value is asked of a py4tsa without the
+        setter.
+    :raises ValueError: on a value the core refuses.
+    """
+    default = defaults("search")[key]
+    kind = type(default)
+    value = kind(value)
+    if not hasattr(search, f"Set{key}"):
+        if value != default:
+            raise RuntimeError(f"the installed py4tsa has no {type(search).__name__}.Set{key}, which "
+                               f"{key} {value!r} needs; install a later release")
+        return value
+    getattr(search, f"Set{key}")(value)
+    return kind(getattr(search, f"Get{key}")())
+
+
+def configure_search(search, par):
+    """Set a p4TSA search from the run's configuration: the block rule
+    (`BlockLength`, `BlockLambda`), the candidate bases (`Bases`, or `bases`),
+    `BlockRemainder`, and the values of one call each: `UniversalFactor`, the factor of
+    the universal threshold of the dohonojohnston and cuoco rules; `TieBreak`,
+    which of two candidates with the same statistic wins, "later" or "earlier"
+    in the list of bases; `ClockTolerance`, samples, how far the start of a
+    chunk may lie from the end of the data it continues. The values in force
+    are written back to `par`.
+
+    :type search: py4tsa.tsa.WDF2Classify or py4tsa.tsa.WDF2Reconstruct
+    :param search: the search to set.
+    :type par: wdf.config.Parameters.Parameters
+    :param par: run configuration.
+    :return: the search.
+    """
+    length, lam = use_block(search, getattr(par, "BlockLength", None), parameter(par, "BlockLambda", "search"))
+    if length is not None:
+        par.BlockLength, par.BlockLambda = length, lam
+    given = parameter(par, "Bases", "search")
+    bases = given if given is not None else getattr(par, "bases", None)
+    if bases is not None:
+        use_bases(search, bases)
+    par.bases = search.GetBases().split(",") if hasattr(search, "GetBases") else None
+    if given is not None:
+        par.Bases = par.bases
+    remainder = parameter(par, "BlockRemainder", "search")
+    if remainder is not None:
+        par.BlockRemainder = use_block_remainder(search, remainder)
+    par.UniversalFactor = use_setting(search, "UniversalFactor", parameter(par, "UniversalFactor", "search"))
+    par.TieBreak = use_setting(search, "TieBreak", parameter(par, "TieBreak", "search"))
+    par.ClockTolerance = use_setting(search, "ClockTolerance", parameter(par, "ClockTolerance", "search"))
+    return search
+
+
+def reconstruct_search(par, rule=None):
+    """p4TSA's `WDF2Reconstruct` for a run's configuration, set as the search
+    of `wdf` (`configure_search`), with `StatisticDivisor`, the divisor d of
+    its window statistic ``sqrt(E) / (d sigma)``.
+
+    :type par: wdf.config.Parameters.Parameters
+    :param par: run configuration: `window`, `overlap`, `threshold`, `sigma`,
+        `Ncoeff` and the keys of `configure_search`.
+    :param rule: the rule for the coefficients of a window; None for the run's
+        `ThresholdRule`.
+    :return: py4tsa.tsa.WDF2Reconstruct
+    """
+    from py4tsa.tsa import WDF2Reconstruct
+
+    rule = threshold_rule(par) if rule is None else rule
+    search = configure_search(WDF2Reconstruct(par.window, par.overlap, par.threshold, par.sigma, par.Ncoeff, rule),
+                              par)
+    par.StatisticDivisor = use_setting(search, "StatisticDivisor", parameter(par, "StatisticDivisor", "search"))
+    return search
 
 
 class wdf(Observable):
@@ -163,8 +252,8 @@ class wdf(Observable):
         :param wavThresh: the rule for the coefficients of a window; None (the default) reads it
             from `WdfParams.ThresholdRule` (`wdf.config.Parameters.threshold_rule`, `[run]
             ThresholdRule` when unset): `block`, contiguous coefficients of one level judged together (Cai 1999), or
-            `dohonojohnston`, the universal threshold on each coefficient alone, which the method
-            paper's runs used. The rule in force is written back to `ThresholdRule`.
+            `dohonojohnston`, the universal threshold on each coefficient alone. The rule in force
+            is written back to `ThresholdRule`.
 
         `WdfParams.BlockLength` (coefficients, 0 for round(ln window)) and `WdfParams.BlockLambda`
         set the block rule's L and lambda (`use_block`); unset keeps p4TSA's. The values in
@@ -176,12 +265,16 @@ class wdf(Observable):
         `WdfParams.Bases` when that was the key given), so the parameters a run dumps name the
         bases it searched.
 
-        `WdfParams.MinFrequency` (Hz, default 0: none) leaves the coefficients whose tile lies
-        at or below it out of sigma, the block rule and EnWDF (`use_min_frequency`), read with
-        the rate `WdfParams.resampling`; the value in force is written back.
+        `WdfParams.MinFrequency` is not read here: it is the low-frequency cut of the whitened
+        stream, which the segment workers apply (`wdf.config.Parameters.whitening_cut`), so every
+        coefficient competes. On a stream whitened without it, `use_min_frequency` on
+        `wdf2classify` leaves the coefficients below a frequency out.
 
         `WdfParams.BlockRemainder` ("legacy", the default, "merge" or "scaled") sets how the
         block rule judges blocks shorter than round(ln window) (`use_block_remainder`).
+
+        `WdfParams.UniversalFactor`, `WdfParams.TieBreak` and `WdfParams.ClockTolerance` are the
+        core's settings of the same names (`configure_search`).
         """
         Observable.__init__(self)
         self.parameters = WdfParams
@@ -196,29 +289,7 @@ class wdf(Observable):
             self.parameters.Ncoeff,
             wTh,
         )
-        length, lam = use_block(self.wdf2classify, getattr(self.parameters, "BlockLength", None),
-                                parameter(self.parameters, "BlockLambda", "search"))
-        if length is not None:
-            self.parameters.BlockLength, self.parameters.BlockLambda = length, lam
-        given = parameter(self.parameters, "Bases", "search")
-        bases = given if given is not None else getattr(self.parameters, "bases", None)
-        if bases is not None:
-            use_bases(self.wdf2classify, bases)
-        if hasattr(self.wdf2classify, "GetBases"):
-            self.parameters.bases = self.wdf2classify.GetBases().split(",")
-        else:
-            self.parameters.bases = None
-        if given is not None:
-            self.parameters.Bases = self.parameters.bases
-        remainder = parameter(self.parameters, "BlockRemainder", "search")
-        if remainder is not None:
-            self.parameters.BlockRemainder = use_block_remainder(self.wdf2classify, remainder)
-        f_min = parameter(self.parameters, "MinFrequency", "search")
-        if f_min:
-            self.parameters.MinFrequency = use_min_frequency(
-                self.wdf2classify, f_min, getattr(self.parameters, "resampling", None) or 0.0)
-        elif f_min is not None:
-            self.parameters.MinFrequency = 0.0
+        configure_search(self.wdf2classify, self.parameters)
         self.trigger = EventFullFeatured(self.parameters.Ncoeff)
 
     def SetData(self, data):

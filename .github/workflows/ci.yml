@@ -33,17 +33,21 @@ jobs:
       - name: Install
         run: pip install -e ".[dev]"
 
-      # test_golden_output, test_reconstruction and test_zero_phase_whitening
-      # drive the real trigger generation and so need py4tsa; test_gnn needs
-      # torch_geometric and test_mock_dataset needs pycbc. The `pipeline` job
-      # below covers the first three.
+      # test_golden_output, test_reconstruction, test_zero_phase_whitening and
+      # test_whitening_response drive the pipeline and so need py4tsa: the
+      # `pipeline` job below covers them. test_flow and test_mock_waveforms
+      # need torch, zuko and pycbc: the `flow` job covers them. test_gnn needs
+      # torch_geometric and test_mock_dataset needs pycbc.
       - name: Run the tests that need no compiled core
         run: |
           pytest tests -v \
             --ignore=tests/test_golden_output.py \
             --ignore=tests/test_reconstruction.py \
             --ignore=tests/test_zero_phase_whitening.py \
+            --ignore=tests/test_whitening_response.py \
             --ignore=tests/test_gnn.py \
+            --ignore=tests/test_flow.py \
+            --ignore=tests/test_mock_waveforms.py \
             --ignore=tests/test_mock_dataset.py
 
   # The full suite, trigger generation included, with the compiled core from
@@ -68,11 +72,39 @@ jobs:
 
       # test_gnn needs torch_geometric and test_mock_dataset needs pycbc;
       # both are heavy for a gate that already covers the pipeline end to end.
+      # test_flow and test_mock_waveforms run in the `flow` job.
       - name: Run the full suite
         run: |
           pytest tests -v \
             --ignore=tests/test_gnn.py \
+            --ignore=tests/test_flow.py \
+            --ignore=tests/test_mock_waveforms.py \
             --ignore=tests/test_mock_dataset.py
+
+  # The normalizing flow and the mock waveforms, with the CPU build of torch:
+  # the default one from PyPI carries CUDA.
+  flow:
+    name: Flow and waveforms
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install "torch>=2.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[flow,mock,dev]"
+
+      # Everything they need is installed here, so the imports are checked
+      # first: a missing one would skip the tests rather than fail them.
+      - name: Run the tests of the flow and of the waveforms
+        run: |
+          python -c "import wdf.analysis.flow, pycbc.waveform"
+          pytest tests/test_flow.py tests/test_mock_waveforms.py -v
 
   docs:
     name: Docs build check

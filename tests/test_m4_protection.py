@@ -1,4 +1,4 @@
-"""M4 coincidence protection: effective when the detectors run together, and
+"""Glitch coincidence protection: effective when the detectors run together, and
 stated OFF in a single-detector run."""
 import glob
 import json

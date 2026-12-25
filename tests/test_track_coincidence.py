@@ -257,7 +257,7 @@ def test_with_too_few_compatible_noise_pairs_the_calibration_says_so(noise):
 
 def test_a_gnn_reads_the_track_features_through_its_edge_width(detectors):
     """The track features are appended to the graph's edge features: a model
-    of that width scores the pairs, a model of the paper's width is refused."""
+    of that width scores the pairs, a model of the wavegram path's width is refused."""
     pytest.importorskip("torch_geometric")
     from wdf.analysis.gnn import GNNCoincidenceScorer
     from wdf.analysis.network_graph import N_EDGE_FEATURES, TriggerGraphBuilder

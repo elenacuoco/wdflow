@@ -6,12 +6,12 @@
 SearchName = "offline"          # name in every output file, so that two searches never overwrite each other
 run = "offline"                 # output subfolder under outdir
 outdir = "./wdf_output/"        # output root; override per run
-ResamplingFactor = 2            # decimation factor: 4096 Hz GWOSC strain -> 2048 Hz (use 8 for 16384 Hz)
+ResamplingFactor = 2            # decimation factor: 4096 Hz -> 2048 Hz (use 8 for 16384 Hz)
 
 # ---- band-pass: Butterworth, zero phase
 BandPassFilter = "butterworth"  # high-pass and low-pass Butterworth cascade, no zeros inside the band
 BandPassPhase = "zero"          # forward-backward with real past and future (sosfiltfilt), offline
-LowFrequencyCut = 8.0           # high-pass corner, Hz; also the M4 bank's lowest frequency
+LowFrequencyCut = 8.0           # high-pass corner, Hz; also the glitch bank's lowest frequency
 HighPassOrder = 4               # high-pass order
 LowPassCornerFraction = 0.87890625  # low-pass corner as a fraction of the decimated Nyquist (900 Hz at 2048 Hz)
 AliasAttenuationDB = 50.0       # required |H|^2 attenuation at resampling - corner; sets the low-pass order (8 from 4096 Hz, 12 from 16384 Hz)
@@ -36,12 +36,12 @@ ThresholdRule = "block"         # rule for a window's coefficients: block (Cai),
 BlockLength = 0                 # block rule's L, coefficients; 0 = round(ln window) = 7 at 1024
 BlockLambda = 4.505             # block rule's lambda (calibrated for L about 7)
 BlockRemainder = "merge"        # a run's short remainder joins the block before it
-MinFrequency = 16.0             # coefficients whose tile lies at or below 16 Hz leave sigma, the block rule and EnWDF
+MinFrequency = 16.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 # Bases: the 10 wavelet bases; the local cosine bases are the ridge and reconstruction maps (RidgeBasis, TrackBasis), not candidates of the competition.
 # LocalCos64 (or LocalCos128, valid with the block rule only for window >= 128 L) can be added to the list as an 11th basis.
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
 
-# ---- M4 glitch subtraction, with coincidence protection
+# ---- glitch subtraction, with coincidence protection
 GlitchSubtraction = true        # subtract whitened sine-Gaussians fitted to the loud transients
 GlitchQs = [1.0, 2.0, 4.0, 8.0, 16.0]  # quality factors of the atom bank
 GlitchFrequencyCount = 40       # bank frequencies, log-spaced from LowFrequencyCut
@@ -56,7 +56,7 @@ GlitchSeedPad = 0.1             # added to half the extent, s
 GlitchStopSNR = 6.0             # the pursuit stops when the best atom is below this whitened SNR
 GlitchMaxAtoms = 100            # ... or after this many atoms per seed
 GlitchOctaveOrder = 8           # Butterworth order of the census's octave filters
-GlitchCleanFitStretch = true    # the AR fit stretch is cleaned by M4 and refitted when it holds a transient
+GlitchCleanFitStretch = true    # the AR fit stretch is cleaned by the glitch subtraction and refitted when it holds a transient
 GlitchProtectCoincident = true  # a seed in two or more detectors within light travel + jitter is NOT subtracted
 GlitchCoincidenceJitter = 0.01  # added to the light travel time, s
 
@@ -74,9 +74,9 @@ RidgeBackgroundUpdate = 8.0     # background update period, s
 RidgeBackgroundMinimum = 64.0   # background needed before a slot is scored, s
 RidgeBackgroundClip = 5.0       # background sigma clipping, standard deviations
 RidgeBackgroundIterations = 3   # clipping iterations
-RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27), ridge v2
+RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27)
 RidgeAllowance = 0.27           # free move per slot, octaves (fastest inspiral sweep, IMRPhenomD Mc 1-30)
-RidgeDrift = "calibrate"        # per-cell drift b: calibrated on the background (ridge v2 rule)
+RidgeDrift = "calibrate"        # per-cell drift b: calibrated on the background
 RidgeXDrop = "calibrate"        # episode X-drop: calibrated with b
 RidgeThreshold = 0.0            # smallest candidate score written; no false-alarm calibration exists yet
 RidgeMaxSlots = 512             # longest path, slots (16 s)

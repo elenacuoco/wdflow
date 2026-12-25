@@ -205,8 +205,8 @@ class TriggerGraph:
         # signal still differ by at most the light travel time, and dt is
         # measured on every pair -- so a candidate that used none of the
         # tolerance it was allowed keeps its full statistic, and one that used
-        # all of it is discounted. This puts dt where GstLAL puts it, in the
-        # ranking rather than in the gate.
+        # all of it is discounted. This puts dt in the ranking rather than in
+        # the gate.
         table["network_min_enwdf_timed"] = (
             table["network_min_enwdf"] / (1.0 + table["dt_over_tolerance"]))
 
@@ -406,7 +406,7 @@ class TriggerGraphBuilder:
         # kept: the polarity of a coefficient is a property of where the source
         # sits with respect to the two detectors and of the delay between them,
         # not of the transient, so the same signal renders with opposite signs
-        # in H1 and L1 and a model reading the sign learns the antenna pattern
+        # in two detectors and a model reading the sign learns the antenna pattern
         # rather than the morphology. The sign is not discarded from the
         # analysis --- the coherent energy is a signed sum, taken in magnitude
         # once at the end --- only from the description of one event.
@@ -427,8 +427,8 @@ class TriggerGraphBuilder:
         # as well as the energy, and two detectors see one signal at an arrival
         # time difference of up to the light travel time --- a fraction of a
         # cell --- so their signed coefficients disagree cell by cell even
-        # where the morphologies are identical, and the two LIGO detectors
-        # respond to one source with opposite sign besides. A cosine between
+        # where the morphologies are identical, and two detectors whose arms
+        # are rotated respond to one source with opposite sign besides. A cosine between
         # signed grids therefore measures that phase difference and not the
         # shape, and taking its magnitude afterwards does not undo it: the
         # cancellation is inside the sum. The sign belongs to the coherent

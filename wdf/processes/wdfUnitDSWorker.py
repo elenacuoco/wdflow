@@ -32,7 +32,7 @@ from wdf.processes.BandPassDownSampling import (BandPassDownSampling,
                                                 discard_edges,
                                                 read_conditioned)
 from wdf.config.Parameters import (Parameters, check_bases, low_frequency_cut, threshold_rule,
-                                   window_schedule)
+                                   whitening_cut, window_schedule)
 from wdf.processes.wdf import wdf
 from wdf.analysis.io import parameters_file_name
 from wdf.processes.Whitening import CausalWhitening, Whitening
@@ -281,6 +281,13 @@ class wdfUnitDSWorker(object):
         if model not in ("burg", "spectrum"):
             raise ValueError(
                 f"WhiteningModel is {model!r}; expected 'burg' or 'spectrum'")
+        cut = whitening_cut(self.par)
+        if cut and (zero_phase != "truncated" or model != "burg"):
+            raise ValueError("MinFrequency cuts the whitened stream in the truncated whitening of "
+                             "the Burg model: it needs ZeroPhaseFilter 'truncated' and "
+                             f"WhiteningModel 'burg', not {zero_phase!r} and {model!r}")
+        if cut:
+            self.par.MinFrequency, self.par.MinFrequencyTransition = cut["low_cut"], cut["cut_width"]
         
         # update the self.parameters to be saved in local json file
         self.par.ID = ID
@@ -353,7 +360,7 @@ class wdfUnitDSWorker(object):
         elif zero_phase == "truncated":
             whitening = TruncatedWhitening(
                 ar, Noutdata, 0, duration=duration,
-                **dict(held, sampling=self.par.resampling))
+                **dict(held, sampling=self.par.resampling, **cut))
         else:
             whitening = ZeroPhaseWhitening(ar, Noutdata, 0, order=sqrt_order,
                                            **held)
@@ -520,10 +527,8 @@ class wdfUnitDSWorker(object):
         the passband only, and the search reads the noise scale of each
         window as the median absolute coefficient over every level
         (`WaveletThreshold`, p4TSA), which is right on a stream white to
-        Nyquist only. On the pure-noise fixture, whose passband is 36-537 Hz
-        at 4096 Hz, three quarters of the coefficients are empty, the scale
-        read is 13 times low, and the search returns twice the triggers at
-        fifteen times the energy.
+        Nyquist only: where the passband is a small part of the band, most of
+        the coefficients are empty and the scale read is too low.
         The whitening is the filter `Parameters.ZeroPhaseFilter` names
         (`ZERO_PHASE_FILTERS`, default `DEFAULT_ZERO_PHASE_FILTER`): the square
         root run both ways at order `Parameters.SqrtWhiteningOrder`, the
@@ -590,7 +595,7 @@ class wdfUnitDSWorker(object):
             # future a sample depends on is always read rather than assumed.
             # Set parameters.WhiteningExtraSize explicitly to override; the
             # filter refuses a positive value below its latency. 0 makes the
-            # lookahead scale with par.len instead (legacy behavior).
+            # lookahead scale with par.len instead.
             extra_size = getattr(self.par, "WhiteningExtraSize", _W["WhiteningExtraSize"])
             if extra_size is None:
                 extra_size = max(_W["WhiteningExtraSeconds"] * self.par.resampling,

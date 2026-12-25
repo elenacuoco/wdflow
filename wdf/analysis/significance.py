@@ -7,11 +7,9 @@ each detector's own noise statistics intact, so recomputing the coincidence
 statistic under many shifts estimates how often detectors would coincide by
 pure accident) to cross-detector trigger timing.
 
-CAVEAT (see also roc.py): with a single continuous real-data segment rather
-than months of real background, shifts within that one segment are not fully
-independent in the way day-scale slides are in production pipelines -- a
-single loud glitch can dominate many shifts. FAP/FAR here should be read as
-"within this analyzed segment", not a calibrated events/year rate.
+Shifts within one segment are not independent of one another: a single
+loud glitch can take part in many of them. A false-alarm rate estimated on one
+segment is a rate for that segment.
 """
 from __future__ import annotations
 

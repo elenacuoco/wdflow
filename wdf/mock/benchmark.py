@@ -243,8 +243,7 @@ def _summarise(report, truth, losses, snr_core=BENCHMARK_CONFIG["snr_core"]):
 
 README = """# WDF benchmark data: three detectors, white noise, low-SNR chirps
 
-Written by `wdf.mock.benchmark.write_benchmark` (wdflow, branch
-`feature/three-detector-white-mock`). Do not edit by hand: regenerate.
+Written by `wdf.mock.benchmark.write_benchmark` (wdflow). Do not edit by hand: regenerate.
 
 ## Regenerate
 

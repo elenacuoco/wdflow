@@ -1,4 +1,4 @@
-"""The network driver: the paper path unchanged against a snapshot, and both
+"""The network driver: the wavegram path unchanged against a snapshot, and both
 paths run from the configuration."""
 import os
 import sys
@@ -33,7 +33,7 @@ def runs(tmp_path_factory):
     return {ifo: snap.run_detector(ifo, out, **snap.FROZEN) for ifo in snap.DELAY}
 
 
-def test_the_defaults_are_the_paper_path():
+def test_the_defaults_are_the_wavegram_path():
     assert network_path(Parameters()) == ("wavegram", "wavegram", "classic")
 
 
@@ -46,7 +46,7 @@ def test_a_mixed_path_or_a_gnn_without_model_is_refused():
         network_path(Parameters(Coincidence="graph"))
 
 
-def test_the_paper_path_triggers_are_the_snapshot(runs):
+def test_the_wavegram_path_triggers_are_the_snapshot(runs):
     """With the defaults the worker's triggers, as written and as held in
     memory, are those of the snapshot."""
     for ifo, (triggers, result, worker) in runs.items():
@@ -55,7 +55,7 @@ def test_the_paper_path_triggers_are_the_snapshot(runs):
         assert not hasattr(worker.par, "Reconstruction") and result.tracks == []
 
 
-def test_the_paper_path_events_and_network_are_the_snapshot(runs):
+def test_the_wavegram_path_events_and_network_are_the_snapshot(runs):
     triggers = {ifo: r[0] for ifo, r in runs.items()}
     events, cand = snap.paper_network(triggers)
     for ifo in snap.DELAY:
@@ -63,7 +63,7 @@ def test_the_paper_path_events_and_network_are_the_snapshot(runs):
     same(cand, frozen("paper_path_network.parquet"))
 
 
-def test_the_driver_reproduces_the_paper_path():
+def test_the_driver_reproduces_the_wavegram_path():
     """`run_network` with the defaults gives the network table the explicit
     sequence of stage calls gives, on the snapshot's triggers."""
     from wdf.analysis.network_driver import run_network
@@ -149,7 +149,7 @@ def test_the_network_stream_holds_and_forgets():
     assert all(len(t) < len(triggers[i]) for i, t in short.tables.items())
 
 
-def test_the_paper_path_ranks_on_the_morphology_by_default():
+def test_the_wavegram_path_ranks_on_the_morphology_by_default():
     """`network_morphology` is the default rank column of the wavegram path;
     `network_enwdf` stays selectable."""
     from wdf.analysis.network_driver import NetworkSettings, _rank

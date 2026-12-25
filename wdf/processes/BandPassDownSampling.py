@@ -209,13 +209,10 @@ class BandPassDownSampling(object):
             # low-pass order and corner must leave deep enough there.
             self.highpass_order = int(getattr(Parameters, "HighPassOrder", None)
                                       or _BP["HighPassOrder"])
-            # The default corner, 900 Hz at 2048 Hz: an order 8 there passes the data to 865 Hz at
-            # -3 dB, is 53 dB down from 1148 Hz, the lowest input frequency that
-            # folds below 900 Hz, and 125 dB at the third violin harmonics
-            # (1450-1510 Hz, up to 200 times the floor in the strain): both
-            # above what the fold-back needs (40 and 80 dB). A steeper edge buys
-            # nothing in band, because the full-band whitening undoes the
-            # band-pass there; a lower order or a higher corner lets the
+            # The corner and the order must leave the low-pass deep enough from
+            # the lowest input frequency that folds below the corner. A steeper
+            # edge buys nothing in band, because the full-band whitening undoes
+            # the band-pass there; a lower order or a higher corner lets the
             # folded power through the top of the band.
             corner = getattr(Parameters, "LowPassCorner", _BP["LowPassCorner"])
             fraction = getattr(Parameters, "LowPassCornerFraction", None)

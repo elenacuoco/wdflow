@@ -29,6 +29,32 @@ from wdf.config.defaults import defaults
 _D = defaults("reconstruction")
 
 
+def basis_transform(n, wave):
+    """p4TSA's transform of one window in the basis a trigger records.
+
+    :type n: int
+    :param n: window length, samples, a power of 2.
+    :type wave: str
+    :param wave: the basis name: a mother for its pyramid; a mother followed
+        by ``P`` and a depth for that uniform wavelet-packet level;
+        ``LocalCos<M>``, the local cosine basis of segment M;
+        ``ChirpCos<M>U<r>`` / ``ChirpCos<M>D<r>``, the chirping local cosine
+        basis; ``Meyer<K>``, the Meyer wavelet basis of first band edge K
+        (`wdf.analysis.wavelets`).
+    :return: py4tsa.tsa.WaveletTransform
+    """
+    from py4tsa.tsa import WaveletTransform
+    from wdf.analysis.wavelets import CHIRP_COSINE, MEYER, chirp_rate, meyer_edge, mother_wavelet, packet_depth
+
+    name = mother_wavelet(wave)
+    mother, depth = getattr(WaveletTransform, name), packet_depth(wave)
+    if name == MEYER:
+        return WaveletTransform(n, mother, meyer_edge(wave).bit_length() - 1)
+    if name == CHIRP_COSINE:
+        return WaveletTransform(n, mother, depth, chirp_rate(wave))
+    return WaveletTransform(n, mother, depth) if depth else WaveletTransform(n, mother)
+
+
 def inverse_transform(coefficients, wave):
     """Invert one window's wavelet coefficients back to the time domain.
 
@@ -36,15 +62,9 @@ def inverse_transform(coefficients, wave):
     :param coefficients: the ``wt*`` coefficients of one trigger.
     :type wave: str
     :param wave: name of the basis that produced them, as recorded on the
-        trigger: a mother for its pyramid, or a mother followed by ``P`` and a
-        depth for that uniform wavelet-packet level, or ``LocalCos`` and a
-        segment length M for the local cosine basis, inverted as
-        ``WaveletTransform(n, LocalCos, log2 M)``
-        (`wdf.analysis.wavelets.packet_depth`).
+        trigger (`basis_transform`).
     :return: numpy.ndarray -- the reconstructed samples.
     """
-    from py4tsa.tsa import WaveletTransform
-    from wdf.analysis.wavelets import mother_wavelet, packet_depth
     from wdf.structures.array2SeqView import array2SeqView
 
     coefficients = np.asarray(coefficients, dtype=float).reshape(-1)
@@ -52,11 +72,7 @@ def inverse_transform(coefficients, wave):
 
     view = array2SeqView(0.0, 1.0, n)
     view = view.Fill(0.0, coefficients.copy())
-    mother = getattr(WaveletTransform, mother_wavelet(wave))
-    depth = packet_depth(wave)
-    transform = (WaveletTransform(n, mother, depth) if depth
-                 else WaveletTransform(n, mother))
-    transform.Inverse(view)
+    basis_transform(n, wave).Inverse(view)
 
     return np.array([view.GetY(0, i) for i in range(n)])
 

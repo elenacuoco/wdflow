@@ -45,9 +45,9 @@ unrelated tracks scores low. The track path ranks on it; `network_enwdf`, the
 seed triggers' statistic, is kept as a column. `dt_s` is the coherence lag
 `track_lag_s`; the classical finder's difference of instants is
 `dt_instant_s`. Every lag has one sign: the first detector of `ifos_involved`
-minus the second, ``t_H1 - t_L1`` for "H1,L1", as the classical `dt_s`,
+minus the second, ``t_A - t_B`` for "A,B", as the classical `dt_s`,
 `network_wavegram_match_dt` and `wdf.analysis.timing.arrival_time_difference`;
-it is positive when L1 leads.
+it is positive when B leads.
 
 A time slide (`TimeSlideFAR`) moves an event's times; the finder reads each
 event's displacement from its `gpsPeak` against the unslid events it was built
@@ -113,8 +113,8 @@ class TrackCoincidenceSettings:
     :param min_common_fraction: least fraction of the shorter track over
         which the two f(t) agree within the tolerance
         (`TrackMinCommonFraction`). The rule is relative because
-        a track is as long as its signal: a compact binary's merger lasts a
-        few tenths of a second, an inspiral seconds. Half the shorter track
+        a track is as long as its signal, from a fraction of a second to
+        many seconds. Half the shorter track
         asks the two detectors to see the same part of the signal, not
         merely to touch.
     :param min_common_cycles: least number of cycles at the tracks'

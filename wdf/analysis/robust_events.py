@@ -470,8 +470,8 @@ class CoincidenceConfig:
         and cancels in the difference. Without a cap a pair of long events
         claims seconds, which no signal can produce and which lets the
         accidental rate grow with the events' duration. Expressed as a multiple
-        because a cap in seconds is a cap for one baseline: 2.5 is 25 ms across
-        Hanford and Livingston and 68 ms across Hanford and Virgo.
+        because a cap in seconds is a cap for one baseline, while a multiple
+        means the same on every baseline.
     :param maximum_tolerance_s: an explicit cap in seconds, overriding the
         multiple when given.
     """
@@ -534,7 +534,7 @@ class CoincidenceConfig:
 
 
 class IndexedCoincidenceFinder:
-    """Indexed one-to-one H1-L1 coincidence.
+    """Indexed one-to-one coincidence of a pair of detectors.
 
     Candidate intervals are obtained with searchsorted. Ambiguous local
     bipartite components are resolved by minimum-cost one-to-one assignment.
@@ -1191,6 +1191,6 @@ class TimeSlideFAR:
         }
 
 
-# Backward-compatible names used by the notebooks.
+# Backward-compatible names.
 CoincidenceFinder = IndexedCoincidenceFinder
 BackgroundEstimator = TimeSlideFAR

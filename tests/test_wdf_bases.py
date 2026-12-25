@@ -42,9 +42,8 @@ def test_the_names_reach_the_core_as_one_comma_separated_list():
 
 
 def test_without_bases_the_default_pyramids_compete_and_are_recorded():
-    # The default list is the core's own (p4TSA 3.4.0: DEFAULT_BASES; from
-    # feature/long-wavelets on, Elena's list by filter length): the search
-    # leaves it untouched and records it.
+    # The default list is the core's own: the search leaves it untouched and
+    # records it.
     packets_or_skip()
     from py4tsa.tsa import WDF2Classify
 

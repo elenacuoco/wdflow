@@ -1,4 +1,4 @@
-"""M4 glitch subtraction: whitened sine-Gaussian matching pursuit.
+"""Glitch subtraction: whitened sine-Gaussian matching pursuit.
 
 A known coloured process (a red resonance, its prediction-error filter exact)
 is whitened with the truncated zero-phase filter the worker runs; a loud

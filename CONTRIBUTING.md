@@ -21,31 +21,34 @@ pytest tests \
   --ignore=tests/test_golden_output.py \
   --ignore=tests/test_reconstruction.py \
   --ignore=tests/test_zero_phase_whitening.py \
+  --ignore=tests/test_whitening_response.py \
   --ignore=tests/test_gnn.py \
+  --ignore=tests/test_flow.py \
+  --ignore=tests/test_mock_waveforms.py \
   --ignore=tests/test_mock_dataset.py
 ```
 
-The three ignored pipeline tests drive real trigger generation and need the
+The first four ignored tests drive the pipeline and need the
 compiled core, `py4tsa`; `pip install -e ".[pipeline,dev]"` brings it in and
-lets them run. `test_gnn.py` needs the `gnn` extra and `test_mock_dataset.py`
-needs `pycbc`.
+lets them run. `test_gnn.py` needs the `gnn` extra, `test_flow.py` the `flow`
+extra, and `test_mock_waveforms.py` and `test_mock_dataset.py` need `pycbc`.
 
 ## What CI checks
 
-Every pull request runs three jobs, all of which must pass:
+Every pull request runs four jobs, all of which must pass:
 
 | Job | What it does |
 |-----|--------------|
 | `Analysis layer (Python 3.10 / 3.11 / 3.12)` | The analysis suite on a plain pip install, on every supported Python. |
 | `Full suite` | Installs the compiled core from PyPI and runs trigger generation end to end, including the golden-output regression. |
+| `Flow and waveforms` | The normalizing flow and the mock waveforms, with the CPU build of torch, zuko and pycbc. |
 | `Docs build check` | Sphinx with `-W`, so a documentation warning fails the build. |
 
 If you change trigger generation and the golden-output test fails, that is the
 test doing its job: it pins exact numerics on a fixed synthetic frame, once per
 rule for the coefficients of a window: `tests/fixtures/golden_triggers.parquet`
-for the universal threshold, whose numbers are those of the method paper, and
-`tests/fixtures/golden_triggers_block.parquet` for the block rule, the worker's
-default. Either the change was not meant to move them, or it was — in which
+for the universal threshold and `tests/fixtures/golden_triggers_block.parquet`
+for the block rule, the default of `ThresholdRule`. Either the change was not meant to move them, or it was — in which
 case regenerate the fixture of the rule that moved with
 `run_segment_process(outdir, rule=...)` from `tests/conftest.py`, and say in the
 pull request which columns moved and why.
@@ -72,6 +75,7 @@ Analysis layer (Python 3.10)
 Analysis layer (Python 3.11)
 Analysis layer (Python 3.12)
 Full suite
+Flow and waveforms
 Docs build check
 ```
 

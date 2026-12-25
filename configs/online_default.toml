@@ -6,7 +6,7 @@
 SearchName = "online"           # name in every output file, so that two searches never overwrite each other
 run = "online"                  # output subfolder under outdir
 outdir = "./wdf_output/"        # output root; override per run
-ResamplingFactor = 2            # decimation factor: 4096 Hz GWOSC strain -> 2048 Hz (use 8 for 16384 Hz)
+ResamplingFactor = 2            # decimation factor: 4096 Hz -> 2048 Hz (use 8 for 16384 Hz)
 len = 1.0                       # read block, s: the latency granularity of every output
 preWhite = 4                    # warm-up whitened and discarded before the search starts: online preWhite blocks of len (AnalysisStart = first model + preWhite * len), offline preWhite s
 
@@ -31,7 +31,7 @@ ARFitLevelRatio = 4.0           # largest octave power over white (and smallest,
 ARFitOwnLevelCheck = false      # also require each octave's power through the stretch's own new model within ARFitOwnLevelRatio of white (first fit, refits, sub-stretches)
 ARFitOwnLevelRatio = 4.0        # largest octave power over white (and smallest, 1 / it) through the new model; default ARFitLevelRatio
 ARModelsFrom = ""               # path of another run's ARModels-<ifo>-Search<name>.h5: apply its noise models at its switch times, no fit of its own (e.g. an injection run reusing its background run); "" = fit as above
-GlitchAtomsFrom = ""            # path of an offline run's GlitchAtoms-Search<name>.csv (M4, same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted
+GlitchAtomsFrom = ""            # path of an offline run's GlitchAtoms-Search<name>.csv (same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted
 ARWarmup = 3000                 # samples of past the new filter runs over before it whitens (at least ARorder)
 
 # ---- the WDF search (no glitch subtraction, no gating: glitches are labelled, not removed)
@@ -42,7 +42,7 @@ ThresholdRule = "block"         # rule for a window's coefficients: block (Cai),
 BlockLength = 0                 # block rule's L, coefficients; 0 = round(ln window) = 7 at 1024
 BlockLambda = 4.505             # block rule's lambda (calibrated for L about 7)
 BlockRemainder = "merge"        # a run's short remainder joins the block before it
-MinFrequency = 16.0             # coefficients whose tile lies at or below 16 Hz leave sigma, the block rule and EnWDF
+GlitchCensusLow = 16.0          # lowest census octave, Hz (MinFrequency is unset: the causal whitening has no low-frequency cut)
 # Bases: the 10 wavelet bases; the local cosine bases are the ridge and reconstruction maps (RidgeBasis, TrackBasis), not candidates of the competition.
 # LocalCos64 (or LocalCos128, valid with the block rule only for window >= 128 L) can be added to the list as an 11th basis.
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
@@ -69,7 +69,7 @@ RidgeBackgroundUpdate = 8.0     # background update period, s
 RidgeBackgroundMinimum = 64.0   # past background needed before a slot is scored, s
 RidgeBackgroundClip = 5.0       # background sigma clipping, standard deviations
 RidgeBackgroundIterations = 3   # clipping iterations
-RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27), ridge v2
+RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27)
 RidgeAllowance = 0.27           # free move per slot, octaves (fastest inspiral sweep, IMRPhenomD Mc 1-30)
 RidgeDrift = "calibrate"        # per-cell drift b: calibrated once on the past background
 RidgeXDrop = "calibrate"        # episode X-drop: calibrated with b

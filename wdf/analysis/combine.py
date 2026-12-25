@@ -16,8 +16,8 @@ detector of the pair within the window), on the candidate times
 (``gps_candidate``; "candidate") or on the per-detector event extents
 (``gpsStart_<ifo>``, ``duration_<ifo>``; "extent": the extents overlap, each
 padded by the window). The default window is the coincidence window of the
-pair (`CoincidenceConfig.maximum_tolerance`, 2.5 light travel times, 25 ms
-for H1-L1). The matching is one to one, closest first.
+pair (`CoincidenceConfig.maximum_tolerance`, a multiple of its light travel
+time). The matching is one to one, closest first.
 
 Time and per-detector columns of a merged row come from the first path of
 `CombineTimePreference` that found it (default the wavegram path, whose

@@ -18,7 +18,7 @@ CHIRP_AT, CHIRP_S = 128.0, 3.0
 def parameters(**kw):
     par = dict(sampling=4096, ResamplingFactor=2, window=1024, overlap=256, threshold=5.0,
                channel="H1:TEST", itf="H1", ARorder=60, learn=20, len=1.0, LowFrequencyCut=12.0,
-               BandPassFilter="butterworth", MinFrequency=16.0, BlockRemainder="merge",
+               BandPassFilter="butterworth", GlitchCensusLow=16.0, BlockRemainder="merge",
                ARRefitInterval=30.0, ARFitContext=5.0, RidgeBackground=64.0,
                RidgeBackgroundMinimum=32.0, preWhite=2)
     par.update(kw)

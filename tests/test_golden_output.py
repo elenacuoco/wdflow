@@ -17,8 +17,8 @@ GOLDEN = os.path.join(FIXTURES_DIR, "golden_triggers.parquet")
 
 def rules():
     """The rules for the coefficients of a window, each with the fixture that
-    pins its output: the universal threshold, whose numbers are those of the
-    method paper, and the block rule, the worker's default."""
+    pins its output: the universal threshold and the block rule, the
+    worker's default."""
     from py4tsa.tsa import WaveletThreshold
     return [
         pytest.param(WaveletThreshold.dohonojohnston, GOLDEN, id="universal"),
@@ -41,9 +41,8 @@ DERIVED_COLUMNS = ["gpsStart", "gpsCentroid", "tSpread", "gpsPeak", "duration",
 # Symlet 4/8, Coiflet 1/2. All orthonormal. The biorthogonal B-spline family
 # (Bspline*/BsplineC*) and a plain (non-wavelet-packet) DCT both remain
 # excluded -- see WDF2Classify.cpp for why.
-# The long orthonormal mothers p4TSA added later (feature/long-wavelets; four
-# of them, Coif3, DaubC24, Sym12, Coif5, are in its default list there) and the
-# local cosine bases (feature/cosine-packets) are orthonormal too.
+# The longer orthonormal mothers of p4TSA and its local cosine bases are
+# orthonormal too.
 ORTHONORMAL_WAVES = {
     "Haar",
     "DaubC4", "DaubC8", "DaubC12", "DaubC16", "DaubC20",
@@ -53,9 +52,8 @@ ORTHONORMAL_WAVES = {
 }
 
 
-# The competition the fixtures were written with: p4TSA's default list before
-# feature/long-wavelets changed it. Pinned, so that the fixtures test the
-# pipeline and not which list the installed core defaults to.
+# The competition the fixtures were written with. Pinned, so that the
+# fixtures test the pipeline and not which list the installed core defaults to.
 GOLDEN_BASES = "Haar,DaubC4,DaubC8,DaubC12,DaubC16,DaubC20,Sym4,Sym8,Coif1,Coif2"
 
 

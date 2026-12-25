@@ -18,29 +18,33 @@ def packets_or_skip():
         pytest.skip("the installed py4tsa has no wavelet-packet bases")
 
 
+def core_or_skip(name):
+    """Skip the calling test unless the installed py4tsa has `name`, a method
+    of `WDF2Classify` or a mode of `WaveletTransform`."""
+    tsa = pytest.importorskip("py4tsa.tsa")
+    if not hasattr(tsa.WDF2Classify, name) and not hasattr(tsa.WaveletTransform, name):
+        pytest.skip(f"the installed py4tsa has no {name}")
+
+
 def forward(samples, wave):
     """One window's wavelet coefficients, untouched by thresholding.
 
-    `wave` is a mother for its pyramid, or a mother followed by ``P`` and a
-    depth for that packet level, which needs a py4tsa with packet bases.
+    `wave` is any basis name of `wdf.analysis.reconstruction.basis_transform`;
+    a packet level needs a py4tsa with packet bases.
     """
     # Imported here rather than at module scope so that the generators below,
     # which fabricate trigger tables and need nothing compiled, stay usable
     # without it. A caller that does need the transform is skipped, not failed.
     pytest.importorskip("py4tsa")
-    from py4tsa.tsa import WaveletTransform
-    from wdf.analysis.wavelets import mother_wavelet, packet_depth
+    from wdf.analysis.reconstruction import basis_transform
+    from wdf.analysis.wavelets import packet_depth
     from wdf.structures.array2SeqView import array2SeqView
 
-    depth = packet_depth(wave)
-    if depth:
+    if packet_depth(wave):
         packets_or_skip()
-    mother = getattr(WaveletTransform, mother_wavelet(wave))
     view = array2SeqView(0.0, 1.0, len(samples))
     view = view.Fill(0.0, np.asarray(samples, dtype=float).copy())
-    transform = (WaveletTransform(len(samples), mother, depth) if depth
-                 else WaveletTransform(len(samples), mother))
-    transform.Forward(view)
+    basis_transform(len(samples), wave).Forward(view)
     return np.array([view.GetY(0, i) for i in range(len(samples))])
 
 

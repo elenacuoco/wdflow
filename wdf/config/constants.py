@@ -108,3 +108,7 @@ PATH_SWITCH_OPTIONS = 5.0
 #: Back-pointer codes of py4tsa ``PathLattice`` that change M: 3 and 4 from
 #: M / 2, 5, 6 and 7 from 2 M.
 PATH_SWITCH_CODES = (3, 4, 5, 6, 7)
+
+# ------------------------------------------------------ p4TSA conventions
+#: Most digits p4TSA reads in the rate of a ``ChirpCos<M>U<r>`` basis name.
+CHIRP_RATE_DIGITS = 9

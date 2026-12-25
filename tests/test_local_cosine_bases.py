@@ -85,18 +85,16 @@ def test_reconstruction_round_trip(name):
     assert np.max(np.abs(inverse_transform(c, name) - x)) < 1e-11
 
 
-def test_the_worker_searches_local_cosine_with_a_minimum_frequency(tmp_outdir):
+def test_the_worker_searches_local_cosine_on_a_cut_whitened_stream(tmp_outdir):
     from _synth import packets_or_skip
     from conftest import run_segment_process
     from wdf.analysis.coefficients import to_dense
+    from wdf.config.defaults import defaults
 
     packets_or_skip()
-    tsa = pytest.importorskip("py4tsa.tsa")
-    if not hasattr(tsa.WDF2Classify, "SetMinFrequency"):
-        pytest.skip("the installed py4tsa has no minimum frequency")
     bases = ["Haar", "DaubC8", "Sym8", "Coif5", "LocalCos128", "LocalCos64"]
     triggers = run_segment_process(tmp_outdir, window=1024, overlap=256, Bases=",".join(bases),
-                                   MinFrequency=16.0)
+                                   ZeroPhaseFilter="truncated", ZeroPhaseDuration=4.0, MinFrequency=16.0)
     assert len(triggers)
     assert set(triggers.wave) <= set(bases)
     assert {"LocalCos128", "LocalCos64"} & set(triggers.wave)
@@ -105,11 +103,22 @@ def test_the_worker_searches_local_cosine_with_a_minimum_frequency(tmp_outdir):
         dumped = json.load(fh)
     assert dumped["bases"] == bases and dumped["Bases"] == bases
     assert dumped["MinFrequency"] == 16.0
+    assert dumped["MinFrequencyTransition"] == defaults("whitening.zero_phase")["band_blend_hz"]
     for _, row in triggers.iterrows():
         dense = to_dense(row.wt_index, row.wt_value, int(row.n_coeff))
         _, f_hi = coeff_freq_bands(int(row.n_coeff), float(row.fs), row.wave)
         assert not np.any(dense[f_hi <= 16.0 + 1e-9])
         assert np.any(dense[f_hi > 16.0])
+
+
+def test_a_minimum_frequency_needs_the_truncated_whitening(tmp_outdir):
+    from _synth import packets_or_skip
+    from conftest import run_segment_process
+
+    packets_or_skip()
+    with pytest.raises(ValueError, match="MinFrequency"):
+        run_segment_process(tmp_outdir, window=1024, overlap=256, Bases="Haar,LocalCos128",
+                            ZeroPhaseFilter="root", MinFrequency=16.0)
 
 
 def test_without_a_minimum_frequency_the_search_is_the_core_s_own(tmp_outdir):
@@ -185,14 +194,13 @@ def test_the_worker_merges_the_block_remainders(tmp_outdir):
     for mode in ("legacy", "merge"):
         os.makedirs(tmp_outdir + mode)
         runs[mode] = run_segment_process(tmp_outdir + mode + "/", window=1024, overlap=256,
-                                         Bases="Haar,Sym8,LocalCos128", MinFrequency=16.0, BlockRemainder=mode)
+                                         Bases="Haar,Sym8,LocalCos128", BlockRemainder=mode)
         [used] = glob.glob(f"{tmp_outdir}{mode}/**/parametersUsed-Win1024.json", recursive=True)
         with open(used) as fh:
             assert json.load(fh)["BlockRemainder"] == mode
     # a merged remainder is judged with its block, so fewer lone coefficients survive in noise
     assert len(runs["merge"]) < len(runs["legacy"])
     os.makedirs(tmp_outdir + "default")
-    default = run_segment_process(tmp_outdir + "default/", window=1024, overlap=256, Bases="Haar,Sym8,LocalCos128",
-                                  MinFrequency=16.0)
+    default = run_segment_process(tmp_outdir + "default/", window=1024, overlap=256, Bases="Haar,Sym8,LocalCos128")
     assert len(default) == len(runs["legacy"])
     assert np.array_equal(default.EnWDF.values, runs["legacy"].EnWDF.values)

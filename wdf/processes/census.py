@@ -5,9 +5,9 @@ octave, as sample intervals. It is what seeds the glitch subtraction
 (`wdf.processes.glitch_subtraction`) and what labels a stretch as holding a
 transient; it decides nothing by itself.
 
-Ported from the census of wdflow feature/gated-search (9ca09ed), without the
-gates: a gate before the whitening spreads its edges over the whitening's
-length, which is why the transients are subtracted rather than gated.
+It marks transients and does not gate them: a gate before the whitening
+spreads its edges over the whitening's length, which is why the transients
+are subtracted rather than gated.
 """
 __author__ = "Elena Cuoco"
 __license__ = "GPL"
