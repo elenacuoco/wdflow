@@ -740,6 +740,7 @@ default of a library argument or setting of the module the table is named after.
 | `n_ra` | `360` | count | right-ascension cells of the sky grid |
 | `n_dec` | `180` | count | declination cells of the sky grid (uniform in sine declination) |
 | `credible_level` | `0.9` | fraction | credible level of credible_area and contains |
+| `delay_bins` | `1024` | count | delays, within the light travel time, the densities of localise_delays are evaluated at |
 
 ### `[timing_prior]`
 
