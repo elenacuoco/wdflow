@@ -8,9 +8,15 @@ Versions follow [semantic versioning](https://semver.org).
 
 - The `ChirpCos<M>U<r>`, `ChirpCos<M>D<r>` and `Meyer<K>` bases of p4TSA in `Bases` and in the analysis (`wdf.analysis.wavelets`, `wdf.analysis.reconstruction.basis_transform`).
 - `UniversalFactor`, `TieBreak` and `ClockTolerance`: the settings of p4TSA's search of the same names; `StatisticDivisor`, for `wdf.processes.wdf.reconstruct_search`. The defaults are the values used before.
+- `MinFrequencyTransition`: the width of the low-frequency cut of the whitening.
 
 ### Changed
 
+- `MinFrequency` cuts the whitened stream in the whitening's response, in place of dropping coefficients in the search: the triggers of a run that sets it change.
+- `MinFrequency` needs `ZeroPhaseFilter = "truncated"` and `WhiteningModel = "burg"` offline, and the zero-phase mode online; an error otherwise.
+- `configs/online_default.toml` (causal) sets no `MinFrequency`.
+- The noise-model files record the cut; `ARModelsFrom` and `network_events.whitened_stream` refuse models applied with another one.
+- `HrssLowFrequency = "MinFrequency"` is the top of the cut, `MinFrequency + MinFrequencyTransition`.
 - Messages, comments and documentation describe the methods, not one search.
 - `local_cosine` and `inverse_local_cosine` fold the segment edges on the segments: the same values to the bit, about 1.5x faster.
 

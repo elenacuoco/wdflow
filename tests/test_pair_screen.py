@@ -60,8 +60,10 @@ def test_a_pair_half_a_second_apart_is_cut_or_penalised():
     cand = on_chirp(run_network(pen, triggers=triggers(0.5)).candidates)
     row = cand.iloc[0]
     expected = lag_factor(row["network_lag_s"], row["network_lag_window_s"], row["network_lag_window_s"])
-    # the scale is the pair's own window (NetworkLagScale "window"), ~25 ms for H1-L1
-    assert row["network_lag_factor"] == pytest.approx(float(expected)) and expected < 0.05
+    # the reconstructions, half a second apart, match best on a side lobe, well outside the window; the
+    # scale is the pair's own window (NetworkLagScale "window")
+    assert abs(row["network_lag_s"]) > 2 * row["network_lag_window_s"]
+    assert row["network_lag_factor"] == pytest.approx(float(expected)) and expected < 0.5
     assert row["network_rank_statistic"] == pytest.approx(
         row["network_morphology"] * row["network_lag_factor"])
     near = on_chirp(run_network(pen, triggers=triggers()).candidates).iloc[0]

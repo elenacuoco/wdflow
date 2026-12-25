@@ -41,8 +41,10 @@ band, is lost (downward, dominant for long, weak-per-coefficient signals).
 Configuration (`HrssSettings.from_parameters`):
 
 - ``HrssEstimate``: true to add the columns (default false: no column added);
-- ``HrssLowFrequency``: "MinFrequency" (default; the run's `MinFrequency`, or
-  the band-pass's `LowFrequencyCut` when that is zero or unset) or Hz;
+- ``HrssLowFrequency``: "MinFrequency" (default; the top of the whitening's
+  low-frequency cut, `MinFrequency` plus `MinFrequencyTransition`, where the
+  whitening's response is whole again, or the band-pass's `LowFrequencyCut`
+  when `MinFrequency` is zero or unset) or Hz;
 - ``HrssHighFrequency``: "lowpass" (default; the band-pass's low-pass corner,
   `LowPassCorner` or `LowPassCornerFraction` of the decimated Nyquist) or Hz;
 - ``HrssBandPassCorrection``: true (default) to divide by ``|H(f)|**2``.
@@ -138,14 +140,14 @@ class HrssSettings:
 
     def band(self, resampling):
         """``(f_lo, f_hi)``, Hz, at the stream rate `resampling`."""
-        from wdf.config.Parameters import low_frequency_cut
+        from wdf.config.Parameters import low_frequency_cut, whitening_cut
 
         low = self.low_frequency
         if isinstance(low, str):
             if low.strip().lower() != "minfrequency":
                 raise ValueError(f"HrssLowFrequency {low!r}: use 'MinFrequency' or Hz")
-            value = getattr(self.par, "MinFrequency", None)
-            low = float(value) if value else low_frequency_cut(self.par)
+            cut = whitening_cut(self.par)
+            low = cut["low_cut"] + cut["cut_width"] if cut else low_frequency_cut(self.par)
         high = self.high_frequency
         if isinstance(high, str):
             if high.strip().lower() != "lowpass":
@@ -163,7 +165,8 @@ class ModelHistory:
 
     :param models: list of model dicts (``switch_gps``, ``ar``, ...).
     :param attributes: the files' attributes (``WhiteningMode``,
-        ``resampling``, ``ZeroPhaseDuration``).
+        ``resampling``, ``ZeroPhaseDuration``, and ``MinFrequency`` and
+        ``MinFrequencyTransition`` when the whitening cut the stream there).
     """
 
     def __init__(self, models, attributes):
@@ -176,6 +179,9 @@ class ModelHistory:
         self.switch = np.array([m["switch_gps"] for m in self.models], dtype=float)
         self.resampling = float(attributes["resampling"])
         self.duration = float(attributes["ZeroPhaseDuration"])
+        low = float(attributes.get("MinFrequency", 0.0) or 0.0)
+        self.cut = (dict(low_cut=low, cut_width=float(attributes.get("MinFrequencyTransition", 0.0)))
+                    if low > 0.0 else None)
         self._taps = {}
 
     @classmethod
@@ -189,7 +195,8 @@ class ModelHistory:
             got, attrs = load_ar_models(path)
             if attributes is None:
                 attributes = attrs
-            for key in ("WhiteningMode", "resampling", "ZeroPhaseDuration"):
+            for key in ("WhiteningMode", "resampling", "ZeroPhaseDuration", "MinFrequency",
+                        "MinFrequencyTransition"):
                 if str(attrs.get(key)) != str(attributes.get(key)):
                     raise ValueError(f"{path}: {key} {attrs.get(key)!r} differs from {attributes.get(key)!r}")
             for m in got:
@@ -212,13 +219,18 @@ class ModelHistory:
         k = np.clip(np.searchsorted(self.switch, np.asarray(times, dtype=float), side="right") - 1, 0, None)
         return np.array([float(m["sigma"]) for m in self.models])[k]
 
-    def taps(self, index, held=None):
-        """The whitening taps of model `index` (`truncated_taps`)."""
+    def taps(self, index, held=None, cut=None):
+        """The whitening taps of model `index` (`truncated_taps`), with the
+        run's low-frequency cut (`cut`, else the one the files record)."""
         from wdf.processes.zero_phase_whitening import truncated_taps
 
-        key = (int(index), None if not held else (tuple(held["band"]), float(held["blend"])))
+        cut = self.cut if cut is None else (cut or None)
+        key = (int(index), None if not held else (tuple(held["band"]), float(held["blend"])),
+               None if not cut else (float(cut["low_cut"]), float(cut["cut_width"])))
         if key not in self._taps:
             extra = {} if not held else dict(band=tuple(held["band"]), blend=float(held["blend"]))
+            if cut:
+                extra.update(low_cut=float(cut["low_cut"]), cut_width=float(cut["cut_width"]))
             self._taps[key] = truncated_taps(np.asarray(self.models[index]["ar"], dtype=float),
                                              self.duration, self.resampling, **extra)
         return self._taps[key]

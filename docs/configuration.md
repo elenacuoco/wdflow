@@ -62,7 +62,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `BlockLength` | `0` | count | `0` | `0` | `0` | `0` | `0` | -- | block rule's L, coefficients; 0 = round(ln window) = 7 at 1024 |
 | `BlockLambda` | unset | - | `4.505` | `4.505` | `4.505` | `4.505` | `4.505` | -- | block rule's lambda (calibrated for L about 7) |
 | `BlockRemainder` | unset | name | `"merge"` | `"merge"` | `"merge"` | `"merge"` | `"merge"` | -- | a run's short remainder joins the block before it |
-| `MinFrequency` | unset | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | coefficients whose tile lies at or below 16 Hz leave sigma, the block rule and EnWDF |
+| `GlitchCensusLow` | unset | Hz | `16.0` | -- | -- | `16.0` | `16.0` | -- | lowest census octave, Hz (MinFrequency is unset: the causal whitening has no low-frequency cut) |
 | `Bases` | unset | name | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | wavelet competition of each window |
 | `GlitchLabel` | `"census"` | name | `"census"` | `"census"` | `"census"` | -- | -- | -- | label of a trigger (kept either way): "census" = "glitch" when its window meets a transient of the causal census of the whitened stream; "bases" = won by GlitchLabelBases |
 | `GlitchLabelBases` | `["Haar", "DaubC4"]` | name | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | -- | -- | -- | with GlitchLabel = "bases": a trigger won by one of these bases is labelled "glitch" |
@@ -151,6 +151,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `ZeroPhaseFilter` | `"root"` (`[worker]`)<br>`"truncated"` (`[worker.online.zerophase]`) | name | -- | `"truncated"` | `"truncated"` | `"truncated"` | `"truncated"` | -- | TruncatedWhitening: the model's inverse ASD truncated to ZeroPhaseDuration (fixed support, fixed latency) |
 | `ZeroPhaseDuration` | unset | s | -- | --/--/32.0 | --/--/32.0 | --/--/32.0 | --/--/32.0 | `16.0` | truncation of the whitening filter, s; reads ahead half of it, 8 s; V1 overrides below |
 | `HoldOutsideBand` | `false` | bool | -- | `false` | `false` | `false` | `false` | -- | whiten the full band (the whitening also inverts the band-pass), as offline |
+| `MinFrequency` | unset | Hz | -- | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it |
 | `AREstimationOffset` | `50.0` | s | -- | -- | -- | `50.0` | `50.0` | -- | fit stretch start, s after the segment start (a quiet stretch: choose per segment) |
 | `WhiteningModel` | `"burg"` | name | -- | -- | -- | `"burg"` | `"burg"` | -- | the whitening is built from the Burg AR model |
 | `GlitchSubtraction` | `false` | bool | -- | -- | -- | `true` | `true` | `true` | subtract whitened sine-Gaussians fitted to the loud transients |
@@ -158,7 +159,6 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `GlitchFrequencyCount` | `40` | count | -- | -- | -- | `40` | `40` | -- | bank frequencies, log-spaced from LowFrequencyCut |
 | `GlitchTopFraction` | `0.83984375` | fraction of Nyquist | -- | -- | -- | `0.83984375` | `0.83984375` | -- | top bank frequency over the decimated Nyquist (860 Hz at 2048 Hz) |
 | `GlitchAtomCutTau` | `5.0` | - | -- | -- | -- | `5.0` | `5.0` | -- | atoms cut at this many tau on each side |
-| `GlitchCensusLow` | unset | Hz | -- | -- | -- | `16.0` | `16.0` | -- | lowest census octave, Hz (= MinFrequency) |
 | `GlitchExtentLow` | unset | Hz | -- | -- | -- | `64.0` | `64.0` | -- | lowest octave a transient's extent is read from, Hz (skips the whitening's memory) |
 | `GlitchStopSNR` | `6.0` | - | -- | -- | -- | `6.0` | `6.0` | -- | the pursuit stops when the best atom is below this whitened SNR |
 | `GlitchMaxAtoms` | `100` | count | -- | -- | -- | `100` | `100` | `300` | ... or after this many atoms per seed |
@@ -225,7 +225,8 @@ default of a library argument or setting of the module the table is named after.
 | `TieBreak` | `"later"` | name | which of two bases with the same window statistic wins (later or earlier in the list of Bases) |
 | `ClockTolerance` | `0.5` | samples | how far the start of a chunk may lie from the end of the buffered data and still continue them |
 | `StatisticDivisor` | `2.0` | - | divisor d of the window statistic sqrt(E) / (d sigma) of WDF2Reconstruct (wdf.processes.wdf.reconstruct_search) |
-| `MinFrequency` | unset | Hz | tiles at or below this frequency leave sigma, the block rule and EnWDF; unset or 0: none |
+| `MinFrequency` | unset | Hz | low-frequency cut of the whitened stream: the truncated whitening's response is 0 at and below it; unset or 0: none |
+| `MinFrequencyTransition` | unset | Hz | width of the raised cosine above MinFrequency over which the cut rises to 1; unset: [whitening.zero_phase] band_blend_hz |
 
 ### `[worker.offline]`
 
@@ -706,7 +707,7 @@ default of a library argument or setting of the module the table is named after.
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `HrssEstimate` | `false` | bool | estimate each event's hrss from its reconstruction and the workers' noise models |
-| `HrssLowFrequency` | `"MinFrequency"` | Hz | lower edge of the hrss band; "MinFrequency" for the run's MinFrequency (or its low-frequency cut) |
+| `HrssLowFrequency` | `"MinFrequency"` | Hz | lower edge of the hrss band; "MinFrequency" for the top of the whitening low-frequency cut (MinFrequency + MinFrequencyTransition), LowFrequencyCut without one |
 | `HrssHighFrequency` | `"lowpass"` | Hz | upper edge of the hrss band; "lowpass" for the band-pass's cutoff frequency |
 | `HrssBandPassCorrection` | `true` | bool | divide the band-pass's power gain out of the strain |
 | `grid_filter_lengths` | `4` | count | filter lengths the FFT grid holds beyond the series, so the inverse filter does not wrap onto the event |

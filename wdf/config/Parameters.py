@@ -138,6 +138,26 @@ def low_frequency_cut(par):
     return DEFAULT_LOW_FREQUENCY_CUT_HZ if value is None else float(value)
 
 
+def whitening_cut(par):
+    """The low-frequency cut of the whitened stream a run asks for, as the
+    keyword arguments `low_cut` and `cut_width` of `TruncatedWhitening`.
+
+    `MinFrequency` is the cut, Hz (unset or 0: none); `MinFrequencyTransition`
+    the width of its raised cosine, Hz, the band-edge blend of the whitening
+    (`[whitening.zero_phase] band_blend_hz`) when unset.
+
+    :param par: run configuration.
+    :return: dict -- ``{"low_cut": Hz, "cut_width": Hz}``, empty without a cut.
+    """
+    low = parameter(par, "MinFrequency", "search")
+    if low is None or float(low) <= 0.0:
+        return {}
+    width = parameter(par, "MinFrequencyTransition", "search")
+    if width is None:
+        width = defaults("whitening.zero_phase")["band_blend_hz"]
+    return dict(low_cut=float(low), cut_width=float(width))
+
+
 #: The rules for the coefficients of a window `ThresholdRule` may name, as
 #: p4TSA's `WaveletThreshold` spells them.
 THRESHOLD_RULES = ("block", "dohonojohnston", "cuoco")

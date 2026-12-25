@@ -104,14 +104,18 @@ class wdfUnitOffline(wdfUnitDSWorker):
 
     # ------------------------------------------------------------ the glitch subtraction
     def _bank(self, whitening):
-        """The sine-Gaussian bank seen through the whitening's taps."""
-        taps = getattr(whitening, "taps", None)
+        """The sine-Gaussian bank seen through the whitening's taps, without its
+        low-frequency cut (`TruncatedWhitening.uncut_taps`) when it has one."""
+        taps = getattr(whitening, "uncut_taps", None)
+        sigma = getattr(whitening, "uncut_sigma", None) if taps is not None else None
+        taps = getattr(whitening, "taps", None) if taps is None else taps
+        sigma = getattr(whitening, "sigma", None) if sigma is None else sigma
         if taps is None:
             raise ValueError("GlitchSubtraction needs a whitening with zero-phase taps: "
                              "ZeroPhaseFilter 'truncated' or 'magnitude'")
         rate = float(self.par.resampling)
         s = self._settings
-        return gs.SineGaussianBank(np.asarray(taps, dtype=float), float(whitening.sigma), rate,
+        return gs.SineGaussianBank(np.asarray(taps, dtype=float), float(sigma), rate,
                                    s.frequencies(rate), qs=s.qs, cut_tau=s.atom_cut_tau)
 
     def _fit_check_whitening(self, ar):

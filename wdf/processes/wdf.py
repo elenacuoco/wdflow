@@ -54,6 +54,10 @@ def use_bases(classify, bases):
 def use_min_frequency(classify, f_min, fs):
     """Leave the coefficients at or below `f_min` out of the competition.
 
+    For a stream that was not cut in the whitening. `wdf` and the segment
+    workers do not call it: the run's `MinFrequency` cuts the whitened stream
+    (`wdf.config.Parameters.whitening_cut`).
+
     Every candidate drops the coefficients whose tile's upper frequency edge
     is <= `f_min`, read on its own layout (pyramid levels, packet bands,
     LocalCos rows): they are out of the window's noise scale, out of the block
@@ -261,9 +265,10 @@ class wdf(Observable):
         `WdfParams.Bases` when that was the key given), so the parameters a run dumps name the
         bases it searched.
 
-        `WdfParams.MinFrequency` (Hz, default 0: none) leaves the coefficients whose tile lies
-        at or below it out of sigma, the block rule and EnWDF (`use_min_frequency`), read with
-        the rate `WdfParams.resampling`; the value in force is written back.
+        `WdfParams.MinFrequency` is not read here: it is the low-frequency cut of the whitened
+        stream, which the segment workers apply (`wdf.config.Parameters.whitening_cut`), so every
+        coefficient competes. On a stream whitened without it, `use_min_frequency` on
+        `wdf2classify` leaves the coefficients below a frequency out.
 
         `WdfParams.BlockRemainder` ("legacy", the default, "merge" or "scaled") sets how the
         block rule judges blocks shorter than round(ln window) (`use_block_remainder`).
@@ -285,12 +290,6 @@ class wdf(Observable):
             wTh,
         )
         configure_search(self.wdf2classify, self.parameters)
-        f_min = parameter(self.parameters, "MinFrequency", "search")
-        if f_min:
-            self.parameters.MinFrequency = use_min_frequency(
-                self.wdf2classify, f_min, getattr(self.parameters, "resampling", None) or 0.0)
-        elif f_min is not None:
-            self.parameters.MinFrequency = 0.0
         self.trigger = EventFullFeatured(self.parameters.Ncoeff)
 
     def SetData(self, data):

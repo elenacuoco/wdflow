@@ -194,3 +194,61 @@ def test_the_worker_searches_the_truncated_stream_like_the_full_band_one(
     assert len(triggers) == pytest.approx(len(reference_triggers), rel=0.10)
     assert np.median(triggers.EnWDF) == pytest.approx(np.median(reference_triggers.EnWDF),
                                                       rel=0.10)
+
+
+# ------------------------------------------------------------ low-frequency cut
+#: A red process, x[n] = 0.9 x[n-1] + e[n], as `ArBurgEstimator` holds its model.
+RED = np.array([1.0, 0.9])
+
+
+def _tone_rms(taps, frequency, seconds=16.0):
+    t = np.arange(int(seconds * FS)) / FS
+    return float(np.std(fftconvolve(np.sin(2.0 * np.pi * frequency * t), taps, mode="valid")))
+
+
+def test_the_cut_gain_is_zero_below_and_one_above():
+    from wdf.processes.zero_phase_whitening import low_cut_gain
+
+    freq = np.array([0.0, 10.0, 16.0, 16.5, 17.0, 40.0])
+    assert np.allclose(low_cut_gain(freq, 16.0, 1.0), [0.0, 0.0, 0.0, 0.5, 1.0, 1.0])
+    assert np.array_equal(low_cut_gain(freq, 16.0, 0.0), [0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
+    assert np.array_equal(low_cut_gain(freq, 0.0, 1.0), np.ones(freq.size))
+    with pytest.raises(ValueError):
+        low_cut_gain(freq, 16.0, -1.0)
+
+
+def test_a_tone_below_the_cut_is_removed_and_one_above_is_kept():
+    plain = truncated_taps(RED, 4.0, FS)
+    cut = truncated_taps(RED, 4.0, FS, low_cut=16.0, cut_width=1.0)
+    assert _tone_rms(cut, 8.0) < 1e-3 * _tone_rms(plain, 8.0)
+    assert _tone_rms(cut, 40.0) == pytest.approx(_tone_rms(plain, 40.0), rel=1e-3)
+
+
+def test_without_a_cut_the_taps_are_those_of_before():
+    plain = truncated_taps(RED, 4.0, FS)
+    assert np.array_equal(truncated_taps(RED, 4.0, FS, low_cut=0.0, cut_width=1.0), plain)
+    w = TruncatedWhitening(RED, 1, 0, duration=4.0, sampling=FS, low_cut=0.0, cut_width=1.0)
+    old = TruncatedWhitening(RED, 1, 0, duration=4.0, sampling=FS)
+    assert np.array_equal(w.taps, plain) and np.array_equal(old.taps, plain)
+    assert w.sigma == old.sigma and w.uncut_taps is w.taps
+
+
+def test_the_level_of_a_cut_whitening_is_read_above_the_cut():
+    old = TruncatedWhitening(RED, 1, 0, duration=4.0, sampling=FS)
+    w = TruncatedWhitening(RED, 1, 0, duration=4.0, sampling=FS, low_cut=16.0, cut_width=1.0)
+    assert w.sigma == pytest.approx(old.sigma, rel=1e-3)
+    assert np.array_equal(w.uncut_taps, old.taps) and w.uncut_sigma == old.sigma
+    with pytest.raises(ValueError):
+        TruncatedWhitening(RED, 1, 0, duration=4.0, sampling=FS, low_cut=FS / 2, cut_width=1.0)
+
+
+def test_the_model_history_applies_the_cut_it_records():
+    from wdf.analysis.hrss import ModelHistory
+
+    models = [dict(switch_gps=0.0, ar=RED, sigma=1.0)]
+    attributes = dict(WhiteningMode="zerophase", resampling=FS, ZeroPhaseDuration=4.0)
+    plain = ModelHistory(models, attributes)
+    cut = ModelHistory(models, dict(attributes, MinFrequency=16.0, MinFrequencyTransition=1.0))
+    assert np.array_equal(plain.taps(0), truncated_taps(RED, 4.0, FS))
+    assert np.array_equal(cut.taps(0), truncated_taps(RED, 4.0, FS, low_cut=16.0, cut_width=1.0))
+    assert np.array_equal(cut.taps(0, cut={}), plain.taps(0))

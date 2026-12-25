@@ -41,7 +41,7 @@ window = 512                    # analysis window, samples (0.25 s)
 overlap = 128                   # overlap of consecutive windows, samples
 threshold = 2.5                 # EnWDF of a window above which it is a trigger
 ThresholdRule = "block"         # rule for the coefficients of a window
-MinFrequency = 20.0             # lowest frequency searched, Hz
+MinFrequency = 20.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
 
 # ---- stages 2-4 and the network events

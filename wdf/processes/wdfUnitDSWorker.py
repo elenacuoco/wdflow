@@ -32,7 +32,7 @@ from wdf.processes.BandPassDownSampling import (BandPassDownSampling,
                                                 discard_edges,
                                                 read_conditioned)
 from wdf.config.Parameters import (Parameters, check_bases, low_frequency_cut, threshold_rule,
-                                   window_schedule)
+                                   whitening_cut, window_schedule)
 from wdf.processes.wdf import wdf
 from wdf.analysis.io import parameters_file_name
 from wdf.processes.Whitening import CausalWhitening, Whitening
@@ -281,6 +281,13 @@ class wdfUnitDSWorker(object):
         if model not in ("burg", "spectrum"):
             raise ValueError(
                 f"WhiteningModel is {model!r}; expected 'burg' or 'spectrum'")
+        cut = whitening_cut(self.par)
+        if cut and (zero_phase != "truncated" or model != "burg"):
+            raise ValueError("MinFrequency cuts the whitened stream in the truncated whitening of "
+                             "the Burg model: it needs ZeroPhaseFilter 'truncated' and "
+                             f"WhiteningModel 'burg', not {zero_phase!r} and {model!r}")
+        if cut:
+            self.par.MinFrequency, self.par.MinFrequencyTransition = cut["low_cut"], cut["cut_width"]
         
         # update the self.parameters to be saved in local json file
         self.par.ID = ID
@@ -353,7 +360,7 @@ class wdfUnitDSWorker(object):
         elif zero_phase == "truncated":
             whitening = TruncatedWhitening(
                 ar, Noutdata, 0, duration=duration,
-                **dict(held, sampling=self.par.resampling))
+                **dict(held, sampling=self.par.resampling, **cut))
         else:
             whitening = ZeroPhaseWhitening(ar, Noutdata, 0, order=sqrt_order,
                                            **held)

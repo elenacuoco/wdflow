@@ -37,7 +37,8 @@ times the band's median over the stretch, padded by `ARFitExcludePad`.
 
 **The whitening check** (`check_models`): the conditioned stream whitened by
 the truncated zero-phase filter of each model (`TruncatedWhitening`,
-`ZeroPhaseDuration`) and divided by its sigma, as the worker whitens it
+`ZeroPhaseDuration`) and divided by its sigma, as the worker whitens it but
+without the low-frequency cut of `MinFrequency`
 (`waveform_completion.whitened_stretch`); per piece where one model applies,
 the amplitude spectral density over white (Welch, Hann windows of
 `NoiseCheckSegment` s, half overlap, `NoiseCheckAverage`) averaged in power
@@ -478,11 +479,14 @@ def spectral_model(run, settings):
 def model_sigmas(models, par):
     """`models` with the sigma of their truncated zero-phase whitening
     (`TruncatedWhitening` of `ZeroPhaseDuration` at `resampling`)."""
+    from wdf.config.Parameters import whitening_cut
     from wdf.processes.zero_phase_whitening import TruncatedWhitening
 
+    cut = whitening_cut(par)
     return [dict(m, sigma=float(TruncatedWhitening(np.asarray(m["ar"], dtype=float), 1, 0,
                                                    duration=float(par.ZeroPhaseDuration),
-                                                   sampling=float(par.resampling)).sigma)) for m in models]
+                                                   sampling=float(par.resampling), **cut).sigma))
+            for m in models]
 
 
 def check_pieces(samples, first, rate, switch, bounds, settings):
@@ -529,6 +533,8 @@ def check_models(run, models, par, settings):
     from wdf.analysis.hrss import ModelHistory
     from wdf.analysis.waveform_completion import whitened_stretch
 
+    # Without the run's low-frequency cut: the bands of `NoiseBands` may lie below it, where a cut stream holds
+    # nothing whatever the model, and above it the taps and sigma are those of the uncut filter.
     history = ModelHistory(models, dict(WhiteningMode="zerophase", resampling=float(par.resampling),
                                         ZeroPhaseDuration=float(par.ZeroPhaseDuration)))
     y, y0, r = run.conditioned
@@ -640,14 +646,16 @@ def save_noise_models(path, models, par):
     :raises ValueError: when the run is not in the "zerophase" whitening the
         check reads.
     """
-    from wdf.processes.wdfUnitOnline import save_ar_models
+    from wdf.config.Parameters import whitening_cut
+    from wdf.processes.wdfUnitOnline import cut_attributes, save_ar_models
 
     mode = str(parameter(par, "WhiteningMode", "worker.online"))
     if mode != "zerophase":
         raise ValueError(f"the noise-model rules are checked on the zero-phase whitening; WhiteningMode is {mode!r}")
     save_ar_models(path, sorted(models, key=lambda m: m["switch_gps"]),
                    dict(ARorder=int(par.ARorder), WhiteningMode=mode, resampling=float(par.resampling),
-                        ZeroPhaseDuration=float(par.ZeroPhaseDuration), itf=str(getattr(par, "itf", ""))))
+                        ZeroPhaseDuration=float(par.ZeroPhaseDuration), itf=str(getattr(par, "itf", "")),
+                        **cut_attributes(whitening_cut(par))))
     return path
 
 

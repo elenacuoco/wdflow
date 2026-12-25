@@ -41,8 +41,9 @@ def test_the_detector_tables_apply(name):
     assert (h1.ARorder, v1.ARorder) == (3000, 16000)
     assert h1.itf == "H1" and v1.learn == 600
     assert h1.Bases == TEN_BASES
-    assert (h1.window, h1.overlap, h1.threshold, h1.MinFrequency, h1.BlockRemainder) == \
-        (1024, 256, 5.0, 16.0, "merge")
+    assert (h1.window, h1.overlap, h1.threshold, h1.BlockRemainder) == (1024, 256, 5.0, "merge")
+    # the causal whitening has no low-frequency cut, so the causal search sets none
+    assert getattr(h1, "MinFrequency", None) == (None if name == "online" else 16.0)
     with pytest.raises(KeyError):
         load_config(CONFIGS[name], "K1")
 
@@ -62,7 +63,7 @@ def test_online_zerophase_is_online_with_the_offline_whitening():
     on, zp = load_config(CONFIGS["online"], "H1"), load_config(CONFIGS["online_zerophase"], "H1")
     off = load_config(CONFIGS["offline"], "H1")
     differ = {"ConfigFile", "SearchName", "run", "BandPassPhase", "WhiteningMode", "ZeroPhaseFilter",
-              "ZeroPhaseDuration", "HoldOutsideBand"}
+              "ZeroPhaseDuration", "HoldOutsideBand", "MinFrequency", "GlitchCensusLow"}
     a, b = vars(on), vars(zp)
     assert {k for k in set(a) | set(b) if a.get(k) != b.get(k)} == differ
     assert zp.WhiteningMode == "zerophase" and zp.BandPassPhase == off.BandPassPhase == "zero"
