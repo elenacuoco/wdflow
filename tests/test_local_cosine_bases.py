@@ -1,5 +1,5 @@
 """The local cosine bases (``LocalCos<M>``) as candidates of the competition: their
-geometry, their inversion, and a worker run with `Bases` and `MinFrequency`."""
+geometry, their inversion, and a worker run with `Bases`."""
 import glob
 import json
 
@@ -85,16 +85,14 @@ def test_reconstruction_round_trip(name):
     assert np.max(np.abs(inverse_transform(c, name) - x)) < 1e-11
 
 
-def test_the_worker_searches_local_cosine_on_a_cut_whitened_stream(tmp_outdir):
+def test_the_worker_searches_local_cosine(tmp_outdir):
     from _synth import packets_or_skip
     from conftest import run_segment_process
     from wdf.analysis.coefficients import to_dense
-    from wdf.config.defaults import defaults
 
     packets_or_skip()
     bases = ["Haar", "DaubC8", "Sym8", "Coif5", "LocalCos128", "LocalCos64"]
-    triggers = run_segment_process(tmp_outdir, window=1024, overlap=256, Bases=",".join(bases),
-                                   ZeroPhaseFilter="truncated", ZeroPhaseDuration=4.0, MinFrequency=16.0)
+    triggers = run_segment_process(tmp_outdir, window=1024, overlap=256, Bases=",".join(bases))
     assert len(triggers)
     assert set(triggers.wave) <= set(bases)
     assert {"LocalCos128", "LocalCos64"} & set(triggers.wave)
@@ -102,60 +100,9 @@ def test_the_worker_searches_local_cosine_on_a_cut_whitened_stream(tmp_outdir):
     with open(used) as fh:
         dumped = json.load(fh)
     assert dumped["bases"] == bases and dumped["Bases"] == bases
-    assert dumped["MinFrequency"] == 16.0
-    assert dumped["MinFrequencyTransition"] == defaults("whitening.zero_phase")["band_blend_hz"]
     for _, row in triggers.iterrows():
         dense = to_dense(row.wt_index, row.wt_value, int(row.n_coeff))
-        _, f_hi = coeff_freq_bands(int(row.n_coeff), float(row.fs), row.wave)
-        assert not np.any(dense[f_hi <= 16.0 + 1e-9])
-        assert np.any(dense[f_hi > 16.0])
-
-
-def test_a_minimum_frequency_needs_the_truncated_whitening(tmp_outdir):
-    from _synth import packets_or_skip
-    from conftest import run_segment_process
-
-    packets_or_skip()
-    with pytest.raises(ValueError, match="MinFrequency"):
-        run_segment_process(tmp_outdir, window=1024, overlap=256, Bases="Haar,LocalCos128",
-                            ZeroPhaseFilter="root", MinFrequency=16.0)
-
-
-def test_without_a_minimum_frequency_the_search_is_the_core_s_own(tmp_outdir):
-    from _synth import packets_or_skip
-    from conftest import run_segment_process
-
-    import os
-
-    packets_or_skip()
-    runs = []
-    for sub, extra in (("a/", {}), ("b/", {"MinFrequency": 0.0})):
-        os.makedirs(tmp_outdir + sub)
-        runs.append(run_segment_process(tmp_outdir + sub, window=1024, overlap=256, Bases="Haar,LocalCos128",
-                                        **extra))
-    a, b = runs
-    assert len(a) == len(b)
-    assert (a.wave.values == b.wave.values).all()
-    assert np.array_equal(a.EnWDF.values, b.EnWDF.values)
-
-
-def test_use_min_frequency_needs_the_core():
-    pytest.importorskip("py4tsa")
-    from wdf.processes.wdf import use_min_frequency
-
-    class Old:
-        pass
-
-    assert use_min_frequency(Old(), 0.0, FS) == 0.0
-    with pytest.raises(RuntimeError, match="SetMinFrequency"):
-        use_min_frequency(Old(), 16.0, FS)
-
-    class Core:
-        def SetMinFrequency(self, f, fs):
-            self.args = (f, fs)
-
-    core = Core()
-    assert use_min_frequency(core, "16", 2048) == 16.0 and core.args == (16.0, 2048.0)
+        assert np.any(dense)
 
 
 def test_use_block_remainder():

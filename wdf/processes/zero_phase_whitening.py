@@ -933,46 +933,16 @@ def spectrum_at_resolution(ar, length, grid=DEFAULT_RESPONSE_GRID):
     return np.fft.rfftfreq(size), spectrum
 
 
-def low_cut_gain(freq, cut, width):
-    """A zero-phase high-pass gain: 0 at and below `cut`, 1 from ``cut + width``
-    on, joined by a raised cosine.
-
-    :type freq: numpy.ndarray
-    :param freq: frequencies, hertz.
-    :type cut: float
-    :param cut: the frequency at and below which the gain is 0, hertz; 0 or
-        less for a gain of 1 everywhere.
-    :type width: float
-    :param width: width of the raised cosine above `cut`, hertz; 0 for a step.
-    :return: numpy.ndarray -- the gain at `freq`, in [0, 1].
-    :raises ValueError: if `width` is negative.
-    """
-    freq = np.asarray(freq, dtype=float)
-    cut, width = float(cut), float(width)
-    if width < 0.0:
-        raise ValueError(f"the transition of the low-frequency cut cannot be negative, got {width}")
-    if cut <= 0.0:
-        return np.ones_like(freq)
-    gain = (freq > cut).astype(float)
-    if width > 0.0:
-        rising = (freq > cut) & (freq < cut + width)
-        gain[rising] = 0.5 * (1.0 - np.cos(np.pi * (freq[rising] - cut) / width))
-    return gain
-
-
-def truncated_taps(ar, duration, sampling, band=None, blend=DEFAULT_BAND_BLEND_HZ,
-                   low_cut=0.0, cut_width=0.0):
+def truncated_taps(ar, duration, sampling, band=None, blend=DEFAULT_BAND_BLEND_HZ):
     """Inverse-spectrum truncation of an AR model: gwpy's whitening filter.
 
     The response is ``1 / sqrt(S_T)``, ``S_T`` the model's spectrum at the
     resolution of the filter (`spectrum_at_resolution`), held outside `band`
-    (`held_modulus`), times the low-frequency cut `low_cut_gain` when
-    `low_cut` is positive, taken to `duration` seconds and truncated there by a
-    Hann window: ``TimeSeries.whiten(asd=..., fduration=duration)`` with the ASD
-    of the Burg model in place of a Welch estimate. The response is in units of
+    (`held_modulus`), taken to `duration` seconds and truncated there by a Hann
+    window: ``TimeSeries.whiten(asd=..., fduration=duration)`` with the ASD of
+    the Burg model in place of a Welch estimate. The response is in units of
     ``1 / ar[0]``. The filter `TruncatedWhitening` streams, and where it
-    departs from ``|A|``. The truncation smooths the cut over the filter's
-    resolution, ``1 / duration``, besides `cut_width`.
+    departs from ``|A|``.
 
     :type ar: numpy.ndarray
     :param ar: AR coefficients as `ArBurgEstimator` holds them.
@@ -985,16 +955,10 @@ def truncated_taps(ar, duration, sampling, band=None, blend=DEFAULT_BAND_BLEND_H
         None for the full band.
     :type blend: float
     :param blend: width of the raised cosine inside each edge, hertz.
-    :type low_cut: float
-    :param low_cut: frequency at and below which the response is 0, hertz;
-        0 for no cut, which leaves the taps exactly as without the argument.
-    :type cut_width: float
-    :param cut_width: width of the raised cosine above `low_cut`, hertz.
     :return: numpy.ndarray -- ``2 K + 1`` symmetric taps, lag zero at ``K``,
         ``K = duration * sampling / 2``.
     :raises ValueError: if the filter would hold fewer than
-        `[whitening.zero_phase] truncation_min_taps` taps, or the cut is not
-        below the Nyquist frequency.
+        `[whitening.zero_phase] truncation_min_taps` taps.
     """
     length = 2 * int(round(0.5 * float(duration) * float(sampling)))
     fewest = _ZP["truncation_min_taps"]
@@ -1004,37 +968,7 @@ def truncated_taps(ar, duration, sampling, band=None, blend=DEFAULT_BAND_BLEND_H
     response = 1.0 / np.sqrt(spectrum)
     if band is not None:
         response = held_modulus(freq * float(sampling), response, band, blend)
-    if float(low_cut) > 0.0:
-        if float(low_cut) + float(cut_width) >= 0.5 * float(sampling):
-            raise ValueError(f"a low-frequency cut at {low_cut} Hz (+{cut_width} Hz) is not below "
-                             f"the Nyquist frequency of {0.5 * float(sampling)} Hz")
-        response = response * low_cut_gain(freq * float(sampling), low_cut, cut_width)
     return symmetric_taps(response, support=length // 2, taper=1.0)
-
-
-def cut_band(band, sampling, low_cut, cut_width):
-    """The band a whitening's level is read on once its response is cut below
-    `low_cut`: `band`, raised to start at ``low_cut + cut_width``.
-
-    :type band: tuple or None
-    :param band: ``(f_lo, f_hi)`` in hertz, or None for zero to Nyquist.
-    :type sampling: float
-    :param sampling: sampling frequency, hertz.
-    :type low_cut: float
-    :param low_cut: the cut, hertz; 0 or less returns `band` as given.
-    :type cut_width: float
-    :param cut_width: width of the cut's transition, hertz.
-    :return: tuple or None -- the band, hertz.
-    :raises ValueError: if nothing of `band` lies above the cut.
-    """
-    if float(low_cut) <= 0.0:
-        return band
-    low, high = (0.0, 0.5 * float(sampling)) if band is None else (float(band[0]), float(band[1]))
-    low = max(low, float(low_cut) + float(cut_width))
-    if not low < high:
-        raise ValueError(f"a low-frequency cut at {low_cut} Hz (+{cut_width} Hz) leaves nothing "
-                         f"of the band {band}")
-    return low, high
 
 
 class _SymmetricTapsWhitening:
@@ -1374,18 +1308,11 @@ class TruncatedWhitening(_SymmetricTapsWhitening):
     because at a line the ratio departs from one and should set nothing. The
     stream is not divided by it; the output over `sigma` is at unit density
     in band.
-
-    With `low_cut` the response is also cut below that frequency
-    (`low_cut_gain`, `truncated_taps`): the whitened stream holds nothing at
-    and below it. `sigma` is then read on the part of the band above the cut
-    and its transition, ``f >= low_cut + cut_width``, where the cut leaves the
-    response as it was, so that the output over `sigma` is at unit density
-    there as without the cut.
     """
 
     def __init__(self, ar, output_size, extra_size=0, duration=DEFAULT_TRUNCATION_S,
                  sampling=None, band=None, blend=DEFAULT_BAND_BLEND_HZ,
-                 grid=DEFAULT_RESPONSE_GRID, low_cut=0.0, cut_width=0.0):
+                 grid=DEFAULT_RESPONSE_GRID):
         """
         :type ar: numpy.ndarray
         :param ar: AR coefficients as `ArBurgEstimator` holds them -- the noise
@@ -1409,14 +1336,9 @@ class TruncatedWhitening(_SymmetricTapsWhitening):
         :type grid: int
         :param grid: FFT length ``|A|`` and the applied response are sampled
             on to read `sigma`.
-        :type low_cut: float
-        :param low_cut: frequency at and below which the whitened stream is
-            cut, hertz; 0 for none.
-        :type cut_width: float
-        :param cut_width: width of the raised cosine above `low_cut`, hertz.
         :raises ValueError: if `sampling` is not given, the filter would hold
-            fewer than four taps, `extra_size` is positive and below the
-            support, or the cut leaves no band to read `sigma` on.
+            fewer than four taps, or `extra_size` is positive and below the
+            support.
         """
         polynomial = prediction_error_polynomial(ar)
         if grid < 2 * polynomial.size:
@@ -1425,20 +1347,11 @@ class TruncatedWhitening(_SymmetricTapsWhitening):
         if sampling is None:
             raise ValueError("a duration in seconds needs the sampling frequency")
         scale = float(np.asarray(ar, dtype=float).reshape(-1)[0])
-        taps = truncated_taps(ar, duration, sampling, band, blend, low_cut, cut_width)
+        taps = truncated_taps(ar, duration, sampling, band, blend)
         modulus, _ = held_response(ar, grid)
         applied = np.abs(np.fft.rfft(taps, int(grid)))
         freq = np.fft.rfftfreq(int(grid), 1.0 / float(sampling))
-        sigma = in_band_scale(scale, applied, modulus, freq,
-                              cut_band(band, sampling, low_cut, cut_width))
+        sigma = in_band_scale(scale, applied, modulus, freq, band)
         self.duration = float(duration)
         self.band = None if band is None else (float(band[0]), float(band[1]))
-        self.low_cut, self.cut_width = float(low_cut), float(cut_width)
-        #: The taps and level of the same filter without the cut, for a use
-        #: that must see the stream below it (the glitch subtraction's bank).
-        self.uncut_taps, self.uncut_sigma = taps, sigma
-        if self.low_cut > 0.0:
-            self.uncut_taps = truncated_taps(ar, duration, sampling, band, blend)
-            applied = np.abs(np.fft.rfft(self.uncut_taps, int(grid)))
-            self.uncut_sigma = in_band_scale(scale, applied, modulus, freq, band)
         self._install(taps, sigma, output_size, extra_size)

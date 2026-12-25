@@ -8,7 +8,6 @@ Versions follow [semantic versioning](https://semver.org).
 
 - The `ChirpCos<M>U<r>`, `ChirpCos<M>D<r>` and `Meyer<K>` bases of p4TSA in `Bases` and in the analysis (`wdf.analysis.wavelets`, `wdf.analysis.reconstruction.basis_transform`).
 - `UniversalFactor`, `TieBreak` and `ClockTolerance`: the settings of p4TSA's search of the same names; `StatisticDivisor`, for `wdf.processes.wdf.reconstruct_search`. The defaults are the values used before.
-- `MinFrequencyTransition`: the width of the low-frequency cut of the whitening.
 - `wdf.analysis.flow`: the posterior of named parameters given the whitened data of a network, by a conditional normalizing flow (`PosteriorFlow`, `train_flow`, `draw_examples`; `[flow]`, `[flow.training]`; the `flow` extra).
 - `wdf.analysis.whitening_response`: the response of a run's conditioning and whitening, measured once and applied to a waveform (`measure_response`, `WhiteningResponse`; `[whitening_response]`).
 - `wdf.analysis.projection`: whitened data projected on two quadratures, and the coherent quantities of two series.
@@ -16,13 +15,14 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Changed
 
-- `MinFrequency` cuts the whitened stream in the whitening's response, in place of dropping coefficients in the search: the triggers of a run that sets it change.
-- `MinFrequency` needs `ZeroPhaseFilter = "truncated"` and `WhiteningModel = "burg"` offline, and the zero-phase mode online; an error otherwise.
-- `configs/online_default.toml` (causal) sets no `MinFrequency`.
-- The noise-model files record the cut; `ARModelsFrom` and `network_events.whitened_stream` refuse models applied with another one.
-- `HrssLowFrequency = "MinFrequency"` is the top of the cut, `MinFrequency + MinFrequencyTransition`.
+- The search has no low-frequency cut: the triggers of the shipped configurations, which cut at 16 or 20 Hz, change. Triggers below a frequency can be dropped after the search.
+- `GlitchCensusLow`, `RidgeLowFrequency` and `HrssLowFrequency` default to `LowFrequencyCut`, `CompletionLowFrequency` to 0 (no floor), in place of `MinFrequency`; the default of `HrssLowFrequency` is named `"LowFrequencyCut"`. The shipped configurations set them to the values they had.
 - Messages, comments and documentation describe the methods, not one search.
 - `local_cosine` and `inverse_local_cosine` fold the segment edges on the segments: the same values to the bit, about 1.5x faster.
+
+### Removed
+
+- `MinFrequency`, the low-frequency cut of the search, and `wdf.processes.wdf.use_min_frequency`. A run that sets the key to a frequency stops with an error; 0 is accepted.
 
 ## 1.6.0 --- 2026-12-06
 

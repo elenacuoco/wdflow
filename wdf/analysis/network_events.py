@@ -811,18 +811,12 @@ def whitened_stream(read, par, history, segment, start, end, atoms=None, setting
     :param atoms: a `glitch_subtraction.GlitchModel`, a GlitchAtoms CSV path,
         or None.
     :return: tuple -- (GPS of the first sample, samples, rate).
-    :raises ValueError: if the stream holds non-finite samples, or `history`
-        does not hold the low-frequency cut `par` records.
+    :raises ValueError: if the stream holds non-finite samples.
     """
     from wdf.analysis.waveform_completion import conditioned_stretch, whitened_stretch
-    from wdf.config.Parameters import whitening_cut
     from wdf.processes.BandPassDownSampling import BandPassDownSampling
     from wdf.processes.glitch_subtraction import Atom, GlitchModel
 
-    # a run that cut its stream records the transition it used
-    if getattr(par, "MinFrequencyTransition", None) is not None and whitening_cut(par) != (history.cut or {}):
-        raise ValueError(f"the run's low-frequency cut is {whitening_cut(par) or None}, the model history's "
-                         f"{history.cut}: give the history the attributes `cut_attributes(whitening_cut(par))`")
     settings = settings or NetworkEventsSettings.from_parameters(par)
     edge = (float(par.ZeroPhaseDuration) / 2 + int(settings.stream_blocks) * float(par.len)
             + float(settings.stream_pad_s))

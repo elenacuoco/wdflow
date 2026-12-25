@@ -64,16 +64,16 @@ def test_a_loud_signal_has_a_small_relative_error():
     assert got["hrss_noise"] < got["hrss"]
 
 
-def test_the_band_defaults_to_the_top_of_the_cut_and_the_low_pass_corner():
-    par = Parameters(MinFrequency=32.0, MinFrequencyTransition=2.0, LowFrequencyCut=8.0, ResamplingFactor=2,
+def test_the_band_defaults_to_the_corners_of_the_band_pass():
+    par = Parameters(LowFrequencyCut=32.0, ResamplingFactor=2,
                      BandPassFilter="butterworth", LowPassCornerFraction=0.87890625)
     settings = HrssSettings.from_parameters(par)
     assert not settings.active
-    assert settings.band(FS) == pytest.approx((34.0, 900.0))
-    par = Parameters(MinFrequency=0.0, LowFrequencyCut=8.0, ResamplingFactor=2,
+    assert settings.band(FS) == pytest.approx((32.0, 900.0))
+    par = Parameters(LowFrequencyCut=8.0, HrssLowFrequency=16.0, ResamplingFactor=2,
                      BandPassFilter="butterworth", HrssEstimate=True, HrssHighFrequency=500.0)
     settings = HrssSettings.from_parameters(par)
-    assert settings.active and settings.band(FS) == pytest.approx((8.0, 500.0))
+    assert settings.active and settings.band(FS) == pytest.approx((16.0, 500.0))
     with pytest.raises(ValueError, match="HrssLowFrequency"):
         HrssSettings.from_parameters(Parameters(HrssLowFrequency="nyquist")).band(FS)
 

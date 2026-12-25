@@ -34,6 +34,7 @@ NoiseCheckRange = [0.8, 1.25]   # the whitening check: the ASD of the whitened s
 
 # ---- glitch subtraction, fitted on the stretch and given to the worker as GlitchAtomsFrom
 GlitchSubtraction = true        # glitches fitted with sine-Gaussians and subtracted before the AR fits on the stretch and the search
+GlitchCensusLow = 20.0          # lowest census octave, Hz
 GlitchMaxAtoms = 300            # most sine-Gaussians fitted to one glitch
 
 # ---- the WDF search
@@ -41,8 +42,10 @@ window = 512                    # analysis window, samples (0.25 s)
 overlap = 128                   # overlap of consecutive windows, samples
 threshold = 2.5                 # EnWDF of a window above which it is a trigger
 ThresholdRule = "block"         # rule for the coefficients of a window
-MinFrequency = 20.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
+RidgeLowFrequency = 20.0        # lowest state edge of the ridge, Hz
+HrssLowFrequency = 20.0         # lower edge of the hrss band, Hz (read with HrssEstimate)
+CompletionLowFrequency = 20.0   # floor of the waveform completion's mask, Hz
 
 # ---- stages 2-4 and the network events
 NetworkRankColumn = "network_morphology"  # ranking column of the classical candidates

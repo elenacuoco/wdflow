@@ -16,7 +16,7 @@ CHIRP_AT, CHIRP_S, SNR = 80.0, 3.0, 15.0
 
 
 def settings(**kw):
-    par = SimpleNamespace(window=1024, overlap=256, MinFrequency=16.0, **kw)
+    par = SimpleNamespace(window=1024, overlap=256, LowFrequencyCut=16.0, **kw)
     return RidgeSettings.from_parameters(par, FS), par
 
 
@@ -318,7 +318,7 @@ def test_the_track_calibration_is_the_path_calibration_at_its_quantile(white_z):
     from wdf.analysis.ridge_tracking import calibrate_with
     from wdf.analysis.track_reconstruction import TrackSettings, calibrate_track_drift
 
-    ts = TrackSettings.from_parameters(SimpleNamespace(window=1024, overlap=256, MinFrequency=16.0),
+    ts = TrackSettings.from_parameters(SimpleNamespace(window=1024, overlap=256, LowFrequencyCut=16.0),
                                        FS)
     rs = ts.ridge
     assert calibrate_track_drift(white_z, rs) == calibrate_with(

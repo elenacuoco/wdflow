@@ -1,5 +1,5 @@
-# Offline WDF search from 20 Hz: configs/offline_default.toml with the search, the ridge's lowest state and the
-# ridge map set for it (MinFrequency and RidgeLowFrequency 20 Hz, RidgeBasis LocalCos64) and the 4096 Hz
+# Offline WDF search with the ridge from 20 Hz: configs/offline_default.toml with the ridge's lowest state and the
+# ridge map set for it (RidgeLowFrequency 20 Hz, RidgeBasis LocalCos64) and the 4096 Hz
 # input. Run the detectors together with wdf.processes.wdfUnitOffline.offline_network so that the glitch subtraction
 # protects the seeds coincident between them; docs/usage.md describes the run and its outputs.
 # Load with wdf.config.Parameters.load_config("configs/offline_c20.toml", ifo="H1", file=..., ...).
@@ -40,10 +40,11 @@ ThresholdRule = "block"         # rule for a window's coefficients: block (Cai),
 BlockLength = 0                 # block rule's L, coefficients; 0 = round(ln window) = 7 at 1024
 BlockLambda = 4.505             # block rule's lambda (calibrated for L about 7)
 BlockRemainder = "merge"        # a run's short remainder joins the block before it
-MinFrequency = 20.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 # Bases: the 10 wavelet bases; the local cosine bases are the ridge and reconstruction maps (RidgeBasis, TrackBasis), not candidates of the competition.
 # LocalCos64 (or LocalCos128, valid with the block rule only for window >= 128 L) can be added to the list as an 11th basis.
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
+HrssLowFrequency = 20.0         # lower edge of the hrss band, Hz (read with HrssEstimate)
+CompletionLowFrequency = 20.0   # floor of the waveform completion's mask, Hz
 
 # ---- glitch subtraction, with coincidence protection
 GlitchSubtraction = true        # subtract whitened sine-Gaussians fitted to the loud transients

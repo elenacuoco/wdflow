@@ -62,11 +62,13 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `BlockLength` | `0` | count | `0` | `0` | `0` | `0` | `0` | -- | block rule's L, coefficients; 0 = round(ln window) = 7 at 1024 |
 | `BlockLambda` | unset | - | `4.505` | `4.505` | `4.505` | `4.505` | `4.505` | -- | block rule's lambda (calibrated for L about 7) |
 | `BlockRemainder` | unset | name | `"merge"` | `"merge"` | `"merge"` | `"merge"` | `"merge"` | -- | a run's short remainder joins the block before it |
-| `GlitchCensusLow` | unset | Hz | `16.0` | -- | -- | `16.0` | `16.0` | -- | lowest census octave, Hz (MinFrequency is unset: the causal whitening has no low-frequency cut) |
 | `Bases` | unset | name | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | `["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]` | wavelet competition of each window |
+| `HrssLowFrequency` | `"LowFrequencyCut"` | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | lower edge of the hrss band, Hz (read with HrssEstimate) |
+| `CompletionLowFrequency` | `0.0` | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | floor of the waveform completion's mask, Hz |
 | `GlitchLabel` | `"census"` | name | `"census"` | `"census"` | `"census"` | -- | -- | -- | label of a trigger (kept either way): "census" = "glitch" when its window meets a transient of the causal census of the whitened stream; "bases" = won by GlitchLabelBases |
+| `GlitchCensusLow` | unset | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | lowest census octave, Hz |
 | `GlitchLabelBases` | `["Haar", "DaubC4"]` | name | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | `["Haar", "DaubC4"]` | -- | -- | -- | with GlitchLabel = "bases": a trigger won by one of these bases is labelled "glitch" |
-| `GlitchTrigger` | `13.64` | - | `13.64` | `13.64` | `13.64` | `13.64` | `13.64` | -- | census: smallest peak of a transient, robust sigma of each octave from GlitchCensusLow (default MinFrequency) |
+| `GlitchTrigger` | `13.64` | - | `13.64` | `13.64` | `13.64` | `13.64` | `13.64` | -- | census: smallest peak of a transient, robust sigma of each octave from GlitchCensusLow |
 | `GlitchFlag` | `6.0` | - | `6.0` | `6.0` | `6.0` | `6.0` | `6.0` | -- | census: level of a transient's samples, robust sigma |
 | `GlitchMergeGap` | `0.25` | s | `0.25` | `0.25` | `0.25` | `0.25` | `0.25` | -- | census: largest gap inside one transient, s |
 | `GlitchSeedPad` | `0.1` | s | `0.1` | `0.1` | `0.1` | `0.1` | `0.1` | -- | census: s added on each side of a transient's extent (broadband and octaves from 4 x GlitchCensusLow) |
@@ -79,7 +81,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `RidgeDechirpAlphas` | `[]` | Hz/s | `[]` | `[]` | `[]` | `[]` | `[]` | -- | dechirped local cosine sweeps, Hz/s; empty = none (not in the default) |
 | `RidgeSlot` | `0.03125` | s | `0.03125` | `0.03125` | `0.03125` | `0.03125` | `0.03125` | -- | slot, s (1/32 s) |
 | `RidgeOctaveStep` | `0.25` | octaves | `0.25` | `0.25` | `0.25` | `0.25` | `0.25` | -- | state width, octaves |
-| `RidgeLowFrequency` | unset | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | -- | lowest state edge, Hz |
+| `RidgeLowFrequency` | unset | Hz | `16.0` | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | lowest state edge, Hz |
 | `RidgeBackground` | `256.0` | s | `256.0` | `256.0` | `256.0` | `256.0` | `256.0` | -- | rolling background strictly behind the current slot, s |
 | `RidgeBackgroundUpdate` | `8.0` | s | `8.0` | `8.0` | `8.0` | `8.0` | `8.0` | -- | background update period, s |
 | `RidgeBackgroundMinimum` | `64.0` | s | `64.0` | `64.0` | `64.0` | `64.0` | `64.0` | -- | past background needed before a slot is scored, s |
@@ -151,7 +153,6 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `ZeroPhaseFilter` | `"root"` (`[worker]`)<br>`"truncated"` (`[worker.online.zerophase]`) | name | -- | `"truncated"` | `"truncated"` | `"truncated"` | `"truncated"` | -- | TruncatedWhitening: the model's inverse ASD truncated to ZeroPhaseDuration (fixed support, fixed latency) |
 | `ZeroPhaseDuration` | unset | s | -- | --/--/32.0 | --/--/32.0 | --/--/32.0 | --/--/32.0 | `16.0` | truncation of the whitening filter, s; reads ahead half of it, 8 s; V1 overrides below |
 | `HoldOutsideBand` | `false` | bool | -- | `false` | `false` | `false` | `false` | -- | whiten the full band (the whitening also inverts the band-pass), as offline |
-| `MinFrequency` | unset | Hz | -- | `16.0` | `16.0` | `16.0` | `20.0` | `20.0` | low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it |
 | `AREstimationOffset` | `50.0` | s | -- | -- | -- | `50.0` | `50.0` | -- | fit stretch start, s after the segment start (a quiet stretch: choose per segment) |
 | `WhiteningModel` | `"burg"` | name | -- | -- | -- | `"burg"` | `"burg"` | -- | the whitening is built from the Burg AR model |
 | `GlitchSubtraction` | `false` | bool | -- | -- | -- | `true` | `true` | `true` | subtract whitened sine-Gaussians fitted to the loud transients |
@@ -225,8 +226,6 @@ default of a library argument or setting of the module the table is named after.
 | `TieBreak` | `"later"` | name | which of two bases with the same window statistic wins (later or earlier in the list of Bases) |
 | `ClockTolerance` | `0.5` | samples | how far the start of a chunk may lie from the end of the buffered data and still continue them |
 | `StatisticDivisor` | `2.0` | - | divisor d of the window statistic sqrt(E) / (d sigma) of WDF2Reconstruct (wdf.processes.wdf.reconstruct_search) |
-| `MinFrequency` | unset | Hz | low-frequency cut of the whitened stream: the truncated whitening's response is 0 at and below it; unset or 0: none |
-| `MinFrequencyTransition` | unset | Hz | width of the raised cosine above MinFrequency over which the cut rises to 1; unset: [whitening.zero_phase] band_blend_hz |
 
 ### `[worker.offline]`
 
@@ -340,7 +339,7 @@ default of a library argument or setting of the module the table is named after.
 | `GlitchTrigger` | `13.64` | - | smallest census peak, in robust standard deviations, that seeds a fit |
 | `GlitchFlag` | `6.0` | - | level, in robust standard deviations, a sample must exceed to belong to a transient |
 | `GlitchMergeGap` | `0.25` | s | largest gap inside one transient |
-| `GlitchCensusLow` | unset | Hz | lowest octave of the census; unset: MinFrequency when set, else LowFrequencyCut |
+| `GlitchCensusLow` | unset | Hz | lowest octave of the census; unset: LowFrequencyCut |
 | `GlitchExtentLow` | unset | Hz | lowest octave a transient's extent is read from; unset: extent_low_factor times GlitchCensusLow |
 | `extent_low_factor` | `4.0` | - | GlitchExtentLow over the census's lowest frequency when GlitchExtentLow is unset |
 | `GlitchSeedPad` | `0.1` | s | added to half a transient's extent to give the half-width of the atom centres |
@@ -391,7 +390,7 @@ default of a library argument or setting of the module the table is named after.
 |---|---|---|---|
 | `RidgeSlot` | `0.03125` | s | slot of the ridge map (1/32 s) |
 | `RidgeOctaveStep` | `0.25` | octaves | width of a state of the ridge map |
-| `RidgeLowFrequency` | unset | Hz | lowest state edge; unset: the search's MinFrequency, else LowFrequencyCut |
+| `RidgeLowFrequency` | unset | Hz | lowest state edge; unset: LowFrequencyCut |
 | `RidgeHighFrequency` | unset | Hz | highest state edge; unset: ridge_high_fraction_of_nyquist of Nyquist |
 | `ridge_high_fraction_of_nyquist` | `1.0` | fraction of Nyquist | highest state edge when RidgeHighFrequency is unset |
 | `RidgeBasis` | `"LocalCos128"` | name | basis of the dense window coefficients of the map (LocalCos<M> or p4TSA basis) |
@@ -707,7 +706,7 @@ default of a library argument or setting of the module the table is named after.
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `HrssEstimate` | `false` | bool | estimate each event's hrss from its reconstruction and the workers' noise models |
-| `HrssLowFrequency` | `"MinFrequency"` | Hz | lower edge of the hrss band; "MinFrequency" for the top of the whitening low-frequency cut (MinFrequency + MinFrequencyTransition), LowFrequencyCut without one |
+| `HrssLowFrequency` | `"LowFrequencyCut"` | Hz | lower edge of the hrss band; "LowFrequencyCut" for the high-pass corner |
 | `HrssHighFrequency` | `"lowpass"` | Hz | upper edge of the hrss band; "lowpass" for the band-pass's cutoff frequency |
 | `HrssBandPassCorrection` | `true` | bool | divide the band-pass's power gain out of the strain |
 | `grid_filter_lengths` | `4` | count | filter lengths the FFT grid holds beyond the series, so the inverse filter does not wrap onto the event |
@@ -1214,7 +1213,7 @@ default of a library argument or setting of the module the table is named after.
 | `CompletionBand` | `0.5` | octaves | half-width around a track's ridge, and around the tiles' centroid with "centroid" |
 | `CompletionThreshold` | `1.0` | noise scale | soft threshold on the coefficients kept inside the mask; 0 keeps them as they are |
 | `CompletionPad` | `0.5` | s | the completed waveform extends this much before the first tile and after the last |
-| `CompletionLowFrequency` | unset | Hz | floor of the mask; unset: MinFrequency |
+| `CompletionLowFrequency` | `0.0` | Hz | floor of the mask; 0: none |
 | `CompletionStopSNR` | `4.0` | - | "mp": the pursuit stops when the best atom's SNR is below it |
 | `CompletionMaxAtoms` | `200` | count | "mp": most atoms fitted |
 | `CompletionQs` | `[1.0, 2.0, 4.0, 8.0, 16.0]` | - | "mp": quality factors of the atoms |

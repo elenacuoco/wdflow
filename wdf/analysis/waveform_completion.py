@@ -65,8 +65,7 @@ _LOG_FLOOR_HZ = _WC["log_floor_hz"]
 #: The defaults of the completion: table ``[waveform_completion]`` of
 #: ``wdf/config/defaults.toml``, keyed by parameter name. A key the run does
 #: not set takes its value here. "CompletionSlot" unset: `CompletionSlotSamples`
-#: over the stream's rate; "CompletionLowFrequency" unset: the run's
-#: `MinFrequency` (0 without one).
+#: over the stream's rate.
 DEFAULTS = {k: v for k, v in _WC.items() if k[0].isupper()}
 
 
@@ -105,7 +104,7 @@ class CompletionSettings:
     :param pad: `CompletionPad`, s: the waveform extends this much before the
         event's first tile and after its last.
     :param low_frequency: `CompletionLowFrequency`, Hz: the mask's floor;
-        when not set, the run's `MinFrequency`.
+        0 for none.
     :param stop_snr: `CompletionStopSNR`: "mp" stops when the best atom's SNR
         is below it.
     :param max_atoms: `CompletionMaxAtoms`: ... or after this many atoms.
@@ -191,9 +190,6 @@ class CompletionSettings:
         values = {name: get(key) for name, key in cls.KEYS.items()}
         if values["slot_s"] is None:
             values["slot_s"] = int(values["slot_samples"]) / float(rate)
-        if values["low_frequency"] is None:
-            low = getattr(par, "MinFrequency", None)
-            values["low_frequency"] = float(low) if low else 0.0
         out = cls(**{name: cls.TYPES[name](v) for name, v in values.items()})
         out.check(rate)
         for name, key in cls.KEYS.items():

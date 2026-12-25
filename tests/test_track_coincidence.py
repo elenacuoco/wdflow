@@ -35,7 +35,7 @@ def trigger(gps, peak, f):
 
 
 def track_settings():
-    par = SimpleNamespace(window=1024, overlap=256, MinFrequency=16.0, TrackBasis="LocalCos64",
+    par = SimpleNamespace(window=1024, overlap=256, LowFrequencyCut=16.0, TrackBasis="LocalCos64",
                           RidgeBasis="LocalCos64")
     return TrackSettings.from_parameters(par, FS)
 

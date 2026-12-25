@@ -143,28 +143,3 @@ def test_a_sub_stretch_model_is_reused_at_its_switch_time(mode, tmp_path):
     for a, b in zip(fg.result.models, models):
         np.testing.assert_array_equal(a["ar"], b["ar"])
         assert (a["fit_start"], a["fit_end"]) == (b["fit_start"], b["fit_end"])
-
-
-def test_a_history_written_with_another_cut_is_refused(tmp_path):
-    """`MinFrequency` and its transition are checked as the whitening's
-    duration is; a file without them was written without a cut."""
-    from wdf.processes.wdfUnitOnline import cut_attributes, save_ar_models
-
-    kw, path = MODES["zerophase"], str(tmp_path / "models.h5")
-    own = wdfUnitOnline(parameters(**kw)).par
-    attributes = dict(ARorder=60, WhiteningMode="zerophase", resampling=float(own.resampling),
-                      ZeroPhaseDuration=8.0, itf="H1")
-    models = [dict(switch_gps=T0, fit_start=T0, fit_end=T0 + 20.0, sigma=1.0, ar=np.r_[1.0, np.zeros(60)])]
-
-    def load(written, **run):
-        save_ar_models(path, models, dict(attributes, **cut_attributes(written)))
-        return wdfUnitOnline(parameters(ARModelsFrom=path, **kw, **run))._load_reused()
-
-    cut = dict(low_cut=16.0, cut_width=1.0)
-    assert load(None) and load(cut, MinFrequency=16.0, MinFrequencyTransition=1.0)
-    with pytest.raises(ValueError, match="MinFrequency 0.0"):
-        load(None, MinFrequency=16.0)
-    with pytest.raises(ValueError, match="MinFrequency 16.0"):
-        load(cut)
-    with pytest.raises(ValueError, match="MinFrequencyTransition"):
-        load(cut, MinFrequency=16.0, MinFrequencyTransition=2.0)

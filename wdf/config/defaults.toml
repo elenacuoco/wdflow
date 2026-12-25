@@ -47,8 +47,6 @@ UniversalFactor = 1.0  # [-] factor of the universal threshold factor sqrt(2 ln 
 TieBreak = "later"  # [name] which of two bases with the same window statistic wins (later or earlier in the list of Bases)
 ClockTolerance = 0.5  # [samples] how far the start of a chunk may lie from the end of the buffered data and still continue them
 StatisticDivisor = 2.0  # [-] divisor d of the window statistic sqrt(E) / (d sigma) of WDF2Reconstruct (wdf.processes.wdf.reconstruct_search)
-MinFrequency = "<unset>"  # [Hz] low-frequency cut of the whitened stream: the truncated whitening's response is 0 at and below it; unset or 0: none
-MinFrequencyTransition = "<unset>"  # [Hz] width of the raised cosine above MinFrequency over which the cut rises to 1; unset: [whitening.zero_phase] band_blend_hz
 
 [worker.offline]
 BandPassPhase = "zero"  # [name] band-pass phase of the offline worker (only zero is accepted)
@@ -143,7 +141,7 @@ GlitchAtomCutTau = 5.0  # [-] an atom is cut at this many tau on each side
 GlitchTrigger = 13.64  # [-] smallest census peak, in robust standard deviations, that seeds a fit
 GlitchFlag = 6.0  # [-] level, in robust standard deviations, a sample must exceed to belong to a transient
 GlitchMergeGap = 0.25  # [s] largest gap inside one transient
-GlitchCensusLow = "<unset>"  # [Hz] lowest octave of the census; unset: MinFrequency when set, else LowFrequencyCut
+GlitchCensusLow = "<unset>"  # [Hz] lowest octave of the census; unset: LowFrequencyCut
 GlitchExtentLow = "<unset>"  # [Hz] lowest octave a transient's extent is read from; unset: extent_low_factor times GlitchCensusLow
 extent_low_factor = 4.0  # [-] GlitchExtentLow over the census's lowest frequency when GlitchExtentLow is unset
 GlitchSeedPad = 0.1  # [s] added to half a transient's extent to give the half-width of the atom centres
@@ -185,7 +183,7 @@ GlitchCensusMinimum = 8.0  # [s] past needed before the online census starts
 [ridge]
 RidgeSlot = 0.03125  # [s] slot of the ridge map (1/32 s)
 RidgeOctaveStep = 0.25  # [octaves] width of a state of the ridge map
-RidgeLowFrequency = "<unset>"  # [Hz] lowest state edge; unset: the search's MinFrequency, else LowFrequencyCut
+RidgeLowFrequency = "<unset>"  # [Hz] lowest state edge; unset: LowFrequencyCut
 RidgeHighFrequency = "<unset>"  # [Hz] highest state edge; unset: ridge_high_fraction_of_nyquist of Nyquist
 ridge_high_fraction_of_nyquist = 1.0  # [fraction of Nyquist] highest state edge when RidgeHighFrequency is unset
 RidgeBasis = "LocalCos128"  # [name] basis of the dense window coefficients of the map (LocalCos<M> or p4TSA basis)
@@ -432,7 +430,7 @@ ifos = ["H1", "L1"]  # [name] detectors of the pair, for the default window and 
 
 [hrss]
 HrssEstimate = false  # [bool] estimate each event's hrss from its reconstruction and the workers' noise models
-HrssLowFrequency = "MinFrequency"  # [Hz] lower edge of the hrss band; "MinFrequency" for the top of the whitening low-frequency cut (MinFrequency + MinFrequencyTransition), LowFrequencyCut without one
+HrssLowFrequency = "LowFrequencyCut"  # [Hz] lower edge of the hrss band; "LowFrequencyCut" for the high-pass corner
 HrssHighFrequency = "lowpass"  # [Hz] upper edge of the hrss band; "lowpass" for the band-pass's cutoff frequency
 HrssBandPassCorrection = true  # [bool] divide the band-pass's power gain out of the strain
 grid_filter_lengths = 4  # [count] filter lengths the FFT grid holds beyond the series, so the inverse filter does not wrap onto the event
@@ -784,7 +782,7 @@ CompletionTileBand = "extent"  # [name] tiles in the mask: "extent" (their whole
 CompletionBand = 0.5  # [octaves] half-width around a track's ridge, and around the tiles' centroid with "centroid"
 CompletionThreshold = 1.0  # [noise scale] soft threshold on the coefficients kept inside the mask; 0 keeps them as they are
 CompletionPad = 0.5  # [s] the completed waveform extends this much before the first tile and after the last
-CompletionLowFrequency = "<unset>"  # [Hz] floor of the mask; unset: MinFrequency
+CompletionLowFrequency = 0.0  # [Hz] floor of the mask; 0: none
 CompletionStopSNR = 4.0  # [-] "mp": the pursuit stops when the best atom's SNR is below it
 CompletionMaxAtoms = 200  # [count] "mp": most atoms fitted
 CompletionQs = [1.0, 2.0, 4.0, 8.0, 16.0]  # [-] "mp": quality factors of the atoms

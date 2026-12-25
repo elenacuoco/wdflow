@@ -56,13 +56,15 @@ ThresholdRule = "block"         # rule for a window's coefficients: block (Cai),
 BlockLength = 0                 # block rule's L, coefficients; 0 = round(ln window) = 7 at 1024
 BlockLambda = 4.505             # block rule's lambda (calibrated for L about 7)
 BlockRemainder = "merge"        # a run's short remainder joins the block before it
-MinFrequency = 16.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 # Bases: the 10 wavelet bases; the local cosine bases are the ridge and reconstruction maps (RidgeBasis, TrackBasis), not candidates of the competition.
 # LocalCos64 (or LocalCos128, valid with the block rule only for window >= 128 L) can be added to the list as an 11th basis.
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
+HrssLowFrequency = 16.0         # lower edge of the hrss band, Hz (read with HrssEstimate)
+CompletionLowFrequency = 16.0   # floor of the waveform completion's mask, Hz
 GlitchLabel = "census"          # label of a trigger (kept either way): "census" = "glitch" when its window meets a transient of the causal census of the whitened stream; "bases" = won by GlitchLabelBases
+GlitchCensusLow = 16.0          # lowest census octave, Hz
 GlitchLabelBases = ["Haar", "DaubC4"]  # with GlitchLabel = "bases": a trigger won by one of these bases is labelled "glitch"
-GlitchTrigger = 13.64           # census: smallest peak of a transient, robust sigma of each octave from GlitchCensusLow (default MinFrequency)
+GlitchTrigger = 13.64           # census: smallest peak of a transient, robust sigma of each octave from GlitchCensusLow
 GlitchFlag = 6.0                # census: level of a transient's samples, robust sigma
 GlitchMergeGap = 0.25           # census: largest gap inside one transient, s
 GlitchSeedPad = 0.1             # census: s added on each side of a transient's extent (broadband and octaves from 4 x GlitchCensusLow)

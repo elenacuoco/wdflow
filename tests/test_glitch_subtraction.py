@@ -30,7 +30,7 @@ from wdf.processes.glitch_subtraction import (
 
 FS = 2048.0
 #: The 3 Oct settings: bank from 8 Hz, census from 16 Hz, extent from 64 Hz.
-SETTINGS = M4Settings.from_parameters(SimpleNamespace(LowFrequencyCut=8.0, MinFrequency=16.0))
+SETTINGS = M4Settings.from_parameters(SimpleNamespace(LowFrequencyCut=8.0, GlitchCensusLow=16.0))
 START = 1000000000.0
 SECONDS = 160
 R = 0.995

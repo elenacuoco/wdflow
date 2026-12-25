@@ -11,7 +11,6 @@ from wdf.analysis import whitening_response as wr  # noqa: E402
 from wdf.analysis.hrss import ModelHistory  # noqa: E402
 
 FS_IN, T0, T1 = 4096.0, 1000.0, 1100.0
-CUT = dict(MinFrequency=16.0, MinFrequencyTransition=1.0)
 #: A second-order prediction, resonant near 100 Hz at 2048 Hz.
 AR = np.r_[1.0, -2 * 0.95 * np.cos(2 * np.pi * 100.0 / 2048.0), 0.95 ** 2]
 
@@ -34,12 +33,11 @@ def chain():
         return out, FS_IN, float(a)
 
     par = copy.copy(wdfUnitOnline(parameters(WhiteningMode="zerophase", ZeroPhaseDuration=4.0)).par)
-    par.MinFrequency, par.MinFrequencyTransition = CUT["MinFrequency"], CUT["MinFrequencyTransition"]
 
     def history(switches=(T0,), ar=AR, **changed):
         attributes = dict(WhiteningMode="zerophase", resampling=float(par.resampling), ZeroPhaseDuration=4.0)
         models = [dict(switch_gps=t, fit_start=t, fit_end=t, sigma=2e-21, ar=np.asarray(ar)) for t in switches]
-        return ModelHistory(models, dict(attributes, **dict(CUT, **changed)))
+        return ModelHistory(models, dict(attributes, **changed))
 
     read.calls = reads
     return read, par, history
@@ -100,9 +98,7 @@ def test_a_stored_response_is_refused_with_other_settings(chain, response, tmp_p
         with pytest.raises(ValueError, match=match):
             wr.WhiteningResponse.load(path, wr.whitening_settings(par, history(**changed), 1050.0))
 
-    refused("MinFrequency 16.0 there, 20.0 here", MinFrequency=20.0)
-    refused("MinFrequencyTransition", MinFrequencyTransition=2.0)
-    refused("ZeroPhaseDuration", ZeroPhaseDuration=8.0)
+    refused("ZeroPhaseDuration 4.0 there, 8.0 here", ZeroPhaseDuration=8.0)
     refused("ar_sha256", ar=np.r_[1.0, 0.1, 0.0])
     other = copy.copy(par)
     other.LowFrequencyCut = 2.0 * settings["low_edge_hz"]
