@@ -826,6 +826,17 @@ default of a library argument or setting of the module the table is named after.
 | `seed` | `0` | - | torch seed of the initial weights |
 | `samples` | `2048` | count | posterior draws per window (PosteriorFlow.draws, most_probable) |
 | `batch` | `32` | count | windows given to the network at once when drawing |
+| `inverse` | `"passes"` | name | how the flow is inverted when drawing: "passes" (zuko) or "ordered" (every unit computed once: faster, equal up to rounding) |
+
+### `[projection_batch]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `knots` | `1024` | count | frequencies the approximant is evaluated at, uniform in their logarithm (frequency_knots) |
+| `stretch` | `1.5` | - | the waveform with its rise is this many times longer than from f_lower, as pycbc makes it |
+| `rise_step` | `0.99` | - | ... its start is searched in steps of this factor, as pycbc does |
+| `cutoff` | `0.2` | - | largest frequency times total mass, where IMRPhenomD ends |
+| `beta` | `8.0` | - | Kaiser parameter of the rise at the start, as pycbc makes it |
 
 ### `[flow.training]`
 

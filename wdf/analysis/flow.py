@@ -103,6 +103,114 @@ class FlowSettings:
         return n
 
 
+class _OrderedInverse:
+    """The inverse of an autoregressive spline flow, one feature after the
+    other, every unit of the networks computed once.
+
+    zuko inverts a transform by evaluating its whole network as many times as
+    there are features. A unit of a masked network depends on the features
+    before a place in the order, and a feature on the units of its place: here
+    the units of a place are computed when the features they read are known,
+    and the density comes from the same evaluation. The part of the first
+    layer that reads the context is computed once for a window, not for every
+    draw. The arithmetic is that of zuko 1.x's `MonotonicRQSTransform`; the
+    sums are taken in another order, so the draws differ by rounding.
+
+    :param flow: a `zuko.flows.NSF` in evaluation mode; its weights are copied.
+    :raises ValueError: if a transform is not a masked autoregressive spline.
+    """
+
+    def __init__(self, flow, features):
+        self.base, self.features, self.steps = flow.base, int(features), []
+        for t in reversed(list(flow.transform.transforms)):
+            order, layers = getattr(t, "order", None), [m for m in getattr(t, "hyper", []) if hasattr(m, "mask")]
+            if order is None or len(layers) < 2 or 2 * len(layers) - 1 != len(t.hyper) or len(t.shapes) != 3:
+                raise ValueError("the ordered inverse reads masked autoregressive splines without residual blocks")
+            order = order.tolist()
+            spline = t.univariate(*(torch.zeros(s) for s in t.shapes))
+            bound = float(spline.vertical[..., -1])
+            if not np.isclose(float(spline.horizontal[..., -1]), bound):
+                raise ValueError("the ordered inverse reads splines of one bound")
+            slope = float(t.univariate.keywords["slope"])
+            places, device = sorted(set(order)), layers[0].mask.device
+            reach, before, plan = torch.tensor(order, device=device) + 1, None, []   # the place after which an input is known
+            for n, layer in enumerate(layers):
+                last = n == len(layers) - 1
+                reads = layer.mask[:, :self.features] if n == 0 else layer.mask
+                place = torch.where(reads, reach[None, :], 0).max(1).values   # 0: the unit reads the context alone
+                if int(place.max()) > places[-1]:
+                    raise ValueError("a unit of the network reads the last feature")
+                output = torch.tensor(order, device=device).repeat_interleave(t.total)
+                if last and bool((place > output).any()):
+                    raise ValueError("the outputs of the network do not follow the order of the features")
+                weight, rows = layer.mask * layer.weight, []
+                weight = weight if n == 0 else weight[:, before]   # its inputs in the order they are computed
+                for p in places:
+                    mine = torch.nonzero((output if last else place) == p).flatten()
+                    rows.append((mine, weight[mine], layer.bias[mine]))
+                reach, before = place, torch.cat([mine for mine, _, _ in rows])
+                plan.append((rows, np.cumsum([mine.numel() for mine, _, _ in rows]).tolist()))
+            self.steps.append((places, order, [int(s[0]) for s in t.shapes], bound, slope, plan))
+
+    @staticmethod
+    def _knots(raw, bound, slope):
+        """The knots of a spline along one axis, from the network's output."""
+        raw = raw / (1 + abs(2 * raw / np.log(slope)))
+        return bound * (2 * torch.cumsum(nn.functional.pad(torch.softmax(raw, -1), (1, 0)), -1) - 1)
+
+    def _spline(self, y, phi, shapes, bound, slope):
+        """The inverse of the spline at `y` and the logarithm of the derivative
+        of the spline there."""
+        w, h, d = torch.split(phi, shapes, -1)
+        xs, ys = self._knots(w, bound, slope), self._knots(h, bound, slope)
+        ds = torch.exp(nn.functional.pad(d / (1 + abs(d / np.log(slope))), (1, 1)))
+        k = torch.sum(ys < y[..., None], -1, keepdim=True) - 1
+        inside = (k[..., 0] >= 0) & (k[..., 0] < shapes[0])
+        k = k.clamp(0, shapes[0] - 1)
+        x0, x1 = xs.gather(-1, k)[..., 0], xs.gather(-1, k + 1)[..., 0]
+        y0, y1 = ys.gather(-1, k)[..., 0], ys.gather(-1, k + 1)[..., 0]
+        d0, d1 = ds.gather(-1, k)[..., 0], ds.gather(-1, k + 1)[..., 0]
+        s = (y1 - y0) / (x1 - x0)
+        e, u = d0 + d1 - 2 * s, torch.where(inside, y - y0, 0.0)
+        a, half, c = (y1 - y0) * (s - d0) + u * e, ((y1 - y0) * d0 - u * e) / 2, -s * u
+        z = c / (-half - (half ** 2 - a * c).clamp_min(0).sqrt())
+        q = z * (1 - z)
+        ladj = torch.log(s ** 2 * (2 * s * q + d0 * (1 - z) ** 2 + d1 * z ** 2) / (s + e * q) ** 2)
+        return torch.where(inside, x0 + z * (x1 - x0), y), torch.where(inside, ladj, 0.0)
+
+    def __call__(self, context, samples):
+        """Draws and their log density given the context.
+
+        :param context: ``(windows, context)``.
+        :param samples: draws per window; the random numbers are those zuko
+            takes from torch for as many.
+        :return: tuple -- draws ``(samples, windows, features)``, standardised,
+            and their log density ``(samples, windows)``.
+        """
+        base = self.base(context).expand(context.shape[:-1])
+        y = base.sample((int(samples),))
+        log_density = base.log_prob(y)
+        for places, order, shapes, bound, slope, plan in self.steps:
+            x = torch.zeros_like(y)
+            units = [y.new_empty(y.shape[:-1] + (ends[-1],)) for _, ends in plan[:-1]]
+            for i, p in enumerate(places):
+                for n, (rows, ends) in enumerate(plan):
+                    mine, weight, bias = rows[i]
+                    if n == 0:
+                        out = x @ weight[:, :self.features].T + (context @ weight[:, self.features:].T + bias)
+                    else:
+                        known = plan[n - 1][1][i]
+                        out = nn.functional.linear(units[n - 1][..., :known], weight[:, :known], bias)
+                    if n < len(units):
+                        units[n][..., ends[i] - mine.numel():ends[i]] = torch.relu(out)
+                which = [j for j, o in enumerate(order) if o == p]
+                value, ladj = self._spline(y[..., which], out.unflatten(-1, (len(which), -1)), shapes, bound, slope)
+                x[..., which] = value
+                log_density = log_density + ladj.sum(-1)
+            y = x
+        return y, log_density
+
+
 class PosteriorFlow(nn.Module):
     """The posterior of the parameters given a window of whitened data.
 
@@ -157,11 +265,21 @@ class PosteriorFlow(nn.Module):
         """
         return -self(x).log_prob((parameters - self.mean) / self.std).mean()
 
-    def _sampled(self, x, samples, seed, batch):
-        """Per batch of windows, the distribution and its standardised draws
-        ``(samples, windows, parameters)``."""
+    def _ordered(self):
+        """The ordered inverse of the flow as its weights are now, made again
+        only when they have changed."""
+        state = [(id(p), p._version, p.device) for p in self.flow.parameters()]
+        if getattr(self, "_ordered_inverse", (None,))[0] != state:
+            self._ordered_inverse = state, _OrderedInverse(self.flow, len(self.settings.parameters))
+        return self._ordered_inverse[1]
+
+    def _sampled(self, x, samples, seed, batch, inverse="passes"):
+        """Per batch of windows, the standardised draws ``(samples, windows,
+        parameters)`` and a function that gives their log density."""
         if int(samples) < 1 or int(batch) < 1:
             raise ValueError("samples and batch must be at least 1")
+        if inverse not in ("passes", "ordered"):
+            raise ValueError(f"inverse {inverse!r}: 'passes' or 'ordered'")
         shape = (int(self.settings.inputs), int(self.settings.window))
         if tuple(np.shape(x)[1:]) != shape:
             raise ValueError(f"the windows are {tuple(np.shape(x)[1:])}, the network reads {shape}")
@@ -172,14 +290,20 @@ class PosteriorFlow(nn.Module):
             with torch.no_grad(), torch.random.fork_rng(devices=devices, enabled=seed is not None):
                 if seed is not None:
                     torch.manual_seed(int(seed))
+                ordered = self._ordered() if inverse == "ordered" else None
                 for a in range(0, len(x), int(batch)):
                     part = torch.as_tensor(x[a:a + int(batch)], dtype=torch.float32, device=self.device)
-                    p = self(part)
-                    yield p, p.sample((int(samples),))
+                    if ordered is not None:
+                        q, density = ordered(self.embed(part), samples)
+                        yield q, lambda density=density: density
+                    else:
+                        p = self(part)
+                        q = p.sample((int(samples),))
+                        yield q, lambda p=p, q=q: p.log_prob(q)
         finally:
             self.train(training)
 
-    def draws(self, x, samples=_D["samples"], seed=None, batch=_D["batch"]):
+    def draws(self, x, samples=_D["samples"], seed=None, batch=_D["batch"], inverse=_D["inverse"]):
         """Posterior draws for every window.
 
         :param x: ``(windows, inputs, window)``, array or tensor of whitened
@@ -189,26 +313,32 @@ class PosteriorFlow(nn.Module):
             it was; None continues from that state. The draws of a window
             depend on `batch` and on its place among the windows.
         :param batch: windows given to the network at once.
+        :param inverse: how the flow is inverted. ``"passes"``: by zuko, the
+            network of every transform evaluated once per parameter.
+            ``"ordered"``: every unit of the network computed once, several
+            times faster; the random numbers are the same and the draws differ
+            by the rounding of single precision.
         :return: numpy.ndarray -- ``(windows, samples, parameters)``, in the
             units of the parameters.
         """
         out = [(q * self.std + self.mean).permute(1, 0, 2).cpu().numpy()
-               for _, q in self._sampled(x, samples, seed, batch)]
+               for q, _ in self._sampled(x, samples, seed, batch, inverse)]
         return np.concatenate(out) if out else np.zeros((0, int(samples), len(self.settings.parameters)), np.float32)
 
-    def most_probable(self, x, samples=_D["samples"], seed=None, batch=_D["batch"]):
+    def most_probable(self, x, samples=_D["samples"], seed=None, batch=_D["batch"], inverse=_D["inverse"]):
         """The posterior draw of largest probability density of every window.
 
         :param x: as `draws`.
         :param samples: as `draws`.
         :param seed: as `draws`.
         :param batch: as `draws`.
+        :param inverse: as `draws`.
         :return: numpy.ndarray -- ``(windows, parameters)``, in the units of
             the parameters.
         """
         out = []
-        for p, q in self._sampled(x, samples, seed, batch):
-            best = p.log_prob(q).argmax(0)
+        for q, density in self._sampled(x, samples, seed, batch, inverse):
+            best = density().argmax(0)
             out.append((q[best, torch.arange(q.shape[1], device=q.device)] * self.std + self.mean).cpu().numpy())
         return np.concatenate(out) if out else np.zeros((0, len(self.settings.parameters)), np.float32)
 

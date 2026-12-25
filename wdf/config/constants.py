@@ -112,3 +112,30 @@ PATH_SWITCH_CODES = (3, 4, 5, 6, 7)
 # ------------------------------------------------------ p4TSA conventions
 #: Most digits p4TSA reads in the rate of a ``ChirpCos<M>U<r>`` basis name.
 CHIRP_RATE_DIGITS = 9
+
+# --------------------------------------------- post-Newtonian phase (TaylorF2)
+#: Powers of v = (pi M f)^(1/3) of the first terms of the stationary phase of an
+#: aligned-spin binary: Newtonian, 1PN, 1.5PN, 2PN.
+TAYLORF2_POWERS = (-5, -3, -2, -1)
+#: The Newtonian term is this over the symmetric mass ratio eta.
+TAYLORF2_NEWTONIAN = 3.0 / 128.0
+#: The cube root in v.
+THIRD = 1.0 / 3.0
+#: Coefficients of eta^0, eta^1 of the 1PN term over the Newtonian one.
+TAYLORF2_1PN = (3715.0 / 756.0, 55.0 / 9.0)
+#: The tail of the 1.5PN term, in units of -pi.
+TAYLORF2_TAIL = 16.0
+#: Its spin term: sum over the bodies of (a (m/M)^2 + b eta) chi.
+TAYLORF2_SPIN = (113.0 / 3.0, 25.0)
+#: Coefficients of eta^0, eta^1, eta^2 of the 2PN term without spins.
+TAYLORF2_2PN = (15293365.0 / 508032.0, 27145.0 / 504.0, 3085.0 / 72.0)
+#: The amplitude of the inspiral falls as this power of the frequency.
+INSPIRAL_AMPLITUDE_POWER = -7.0 / 6.0
+
+# ------------------------------------------- interpolation, scipy resampling
+#: Nodes of the local cubic (Lagrange) interpolation, in samples.
+CUBIC_NODES = (-1, 0, 1, 2)
+#: The filter of `scipy.signal.resample_poly`: half length in units of the
+#: decimation, and its Kaiser parameter.
+SCIPY_RESAMPLE_HALF_LENGTH = 10
+SCIPY_RESAMPLE_KAISER = 5.0
