@@ -13,7 +13,7 @@ keyword arguments override both. The shipped configurations are in `configs/`:
 | `online_zerophase_default.toml` | online, zero-phase whitening at a fixed latency |
 | `online_zerophase_track.toml` | as above, with `Reconstruction = "track"` |
 | `offline_default.toml` | offline |
-| `offline_c20.toml` | offline, from 20 Hz |
+| `offline_c20.toml` | offline, 4096 Hz input, ridge from 20 Hz |
 | `offline_events.toml` | the zero-phase online worker with noise models (`ARModelsFrom`) and glitch atoms (`GlitchAtomsFrom`) prepared before the search, then network events |
 
 Every key is listed in the [configuration reference](configuration.md).
