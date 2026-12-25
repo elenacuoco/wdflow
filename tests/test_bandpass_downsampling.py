@@ -250,3 +250,17 @@ def test_the_estimation_branch_returns_the_block_it_was_given():
 
     assert view is not None
     assert view.GetSize() == SAMPLING * 4 // FACTOR
+
+
+def test_the_band_pass_response_kept_is_the_response():
+    from scipy.signal import sosfreqz
+
+    from wdf.config.constants import DB_AMPLITUDE
+    from wdf.config.Parameters import Parameters
+
+    freq = np.linspace(1.0, 900.0, 50)
+    for cut in (8.0, 20.0, 8.0):
+        ds = BandPassDownSampling(Parameters(sampling=4096, ResamplingFactor=2, LowFrequencyCut=cut,
+                                             resampling=2048))
+        response = sosfreqz(ds.sos, worN=freq, fs=4096)[1]
+        assert np.array_equal(ds.response_db(freq), DB_AMPLITUDE * np.log10(np.abs(response) ** 2.0 + 1e-300))

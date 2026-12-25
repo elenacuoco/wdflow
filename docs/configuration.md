@@ -293,6 +293,7 @@ default of a library argument or setting of the module the table is named after.
 
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
+| `response_cache` | `32` | count | band-pass responses kept for the filters built again with the same design (implementation setting) |
 | `BandPassFilter` | `"cheby2"` | name | family of the band-pass: "cheby2" (Chebyshev type II band-pass) or "butterworth" (high-pass cascaded with a low-pass) |
 | `BandPassPhase` | `"zero"` | name | how the band-pass is applied: "zero" (forward and backward, one block of latency) or "causal" (forward only) |
 | `FilterOrder` | `10` | count | order of the Chebyshev type II band-pass |
