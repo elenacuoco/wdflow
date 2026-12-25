@@ -12,9 +12,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-gwpy = pytest.importorskip("gwpy")
+pytest.importorskip("py4tsa")
+pytest.importorskip("gwpy")  # generate_dataset writes the frames with it
 
 from wdf.mock.dataset import generate_dataset
+from wdf.mock.validation import read_ffl
 
 COMMON = dict(
     duration=64.0,
@@ -32,15 +34,9 @@ COMMON = dict(
 )
 
 
-def frames_of(where, kind):
-    """Every frame of one kind, by its path relative to the set."""
-    found = []
-    for root, _, names in os.walk(where):
-        for name in names:
-            path = os.path.join(root, name)
-            if name.endswith(".gwf") and kind in os.path.relpath(path, where):
-                found.append(os.path.relpath(path, where))
-    return sorted(found)
+def indexes_of(where, kind):
+    """The frame index of one kind of every detector."""
+    return sorted(name for name in os.listdir(where) if name.endswith(f"-{kind}.ffl"))
 
 
 def test_background_carries_its_own_transients(tmp_path):
@@ -85,14 +81,11 @@ def test_the_foreground_does_not_inherit_them(tmp_path):
     generate_dataset(plain, **COMMON)
     generate_dataset(glitchy, background_transients=True, **COMMON)
 
-    from gwpy.timeseries import TimeSeries
-
     def samples(where, name):
-        ifo = os.path.basename(name).split("-", 1)[0]
-        return np.asarray(TimeSeries.read(os.path.join(where, name),
-                                          f"{ifo}:MOCK-STRAIN"))
+        return read_ffl(os.path.join(where, name), f"{name.split('-', 1)[0]}:MOCK-STRAIN")[0]
 
-    for name in frames_of(plain, "FOREGROUND"):
+    assert indexes_of(plain, "FOREGROUND")
+    for name in indexes_of(plain, "FOREGROUND"):
         expected = samples(plain, name)
         np.testing.assert_allclose(samples(glitchy, name), expected, rtol=0,
                                    atol=1e-9 * np.max(np.abs(expected)))
@@ -103,7 +96,7 @@ def test_the_foreground_does_not_inherit_them(tmp_path):
         a, b = samples(plain, name), samples(glitchy, name)
         return np.max(np.abs(a - b)) > 1e-3 * np.max(np.abs(a))
 
-    assert any(apart(name) for name in frames_of(plain, "BACKGROUND"))
+    assert any(apart(name) for name in indexes_of(plain, "BACKGROUND"))
 
 
 def test_asking_for_none_writes_the_stationary_background(tmp_path):
