@@ -20,8 +20,9 @@ pip install "wdflow[pipeline]"   # trigger generation (py4tsa) and the analysis 
 pip install wdflow               # the analysis layer (wdf.analysis) alone
 ```
 
-Other extras: `gnn` (learned coincidence), `data` (gwpy), `mock` (simulated
-data), `tutorials`, `docs`, `dev`, and `all`. The package imports as `wdf`:
+Other extras: `gnn` (learned coincidence), `flow` (parameter posteriors with a
+normalizing flow), `data` (gwpy), `mock` (simulated data), `tutorials`, `docs`,
+`dev`, and `all`. The package imports as `wdf`:
 do not install the retired `wdf` package beside it.
 
 ## Usage

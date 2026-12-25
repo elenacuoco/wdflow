@@ -809,6 +809,38 @@ default of a library argument or setting of the module the table is named after.
 |---|---|---|---|
 | `tolerance_s` | `0.5` | s | how far outside its window a trigger may still claim an injection (edge_labels_from_injections) |
 
+### `[flow]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `channels` | `[32, 64, 128, 256, 256]` | count | output channels of the convolutions of PosteriorFlow's embedding |
+| `kernels` | `[16, 16, 8, 8, 4]` | samples | kernels of the convolutions |
+| `strides` | `[4, 4, 4, 4, 2]` | samples | strides of the convolutions |
+| `groups` | `8` | count | groups of the normalisation after each convolution |
+| `context` | `256` | count | size of the context vector the flow is conditioned on |
+| `transforms` | `8` | count | spline transforms of the flow |
+| `bins` | `8` | count | bins of each spline |
+| `hidden` | `[512, 512, 512]` | count | hidden layers of the network of each transform |
+| `seed` | `0` | - | torch seed of the initial weights |
+| `samples` | `2048` | count | posterior draws per window (PosteriorFlow.draws, most_probable) |
+| `batch` | `32` | count | windows given to the network at once when drawing |
+
+### `[flow.training]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `batch` | `256` | count | examples of a batch |
+| `epochs` | `60` | count | passes of train_flow, each followed by a validation |
+| `steps` | `500` | count | batches of an epoch |
+| `learning_rate` | `0.0005` | - | largest rate of the one-cycle schedule |
+| `weight_decay` | `0.0001` | - | weight decay of AdamW |
+| `gradient_clip` | `5.0` | - | largest norm of the gradient |
+| `seed` | `0` | - | seed of the training batches |
+| `validation_seed` | `7` | - | seed of the validation batches and draws, the same at every epoch |
+| `validation_batches` | `16` | count | batches of a validation |
+| `validation_samples` | `256` | count | posterior draws per validation window |
+| `coverage` | `0.9` | - | probability of the central interval whose coverage the validation measures |
+
 ### `[anomaly]`
 
 | Key | Default | Unit | Meaning |
@@ -961,6 +993,9 @@ default of a library argument or setting of the module the table is named after.
 | `inclination` | `0.0` | rad | inclination of a generated compact binary |
 | `f_lower` | `20.0` | Hz | starting frequency of a generated compact binary |
 | `approximant` | `"IMRPhenomD"` | name | pycbc time-domain approximant of a generated compact binary |
+| `coa_phase` | `0.0` | rad | coalescence phase of a generated compact binary |
+| `taper_s` | `0.0` | s | half-cosine rise at the start of a generated compact binary; 0: none |
+| `taper_fraction` | `0.1` | - | the rise is no longer than this fraction of the waveform |
 
 ### `[mock.waveforms.cbc_track]`
 
@@ -1131,6 +1166,7 @@ default of a library argument or setting of the module the table is named after.
 | `edge_pad` | `400.0` | s | span kept free of injections at each end of recorded strain |
 | `low_frequency_cutoff` | `20.0` | Hz | low edge of the band injection SNRs are counted in on recorded strain |
 | `psd_segment_s` | `8.0` | s | Welch averaging segment of the measured spectrum of recorded strain |
+| `psd_average` | `"mean"` | name | average of the Welch segments: "mean" or "median" |
 
 ### `[mock.validation]`
 
@@ -1187,3 +1223,12 @@ default of a library argument or setting of the module the table is named after.
 | `CompletionMarginSegments` | `4` | count | segments of a cosine-packet or local cosine basis transformed beyond the mask on each side |
 | `CompletionWaveletMargin` | `0.5` | s | the same margin for a p4TSA wavelet |
 | `log_floor_hz` | `0.001` | Hz | smallest frequency a logarithm is taken of in the mask's geometry (a floor against log(0)) |
+
+### `[whitening_response]`
+
+| Key | Default | Unit | Meaning |
+|---|---|---|---|
+| `margin_s` | `1.0` | s | kept on each side of the impulse beyond half the whitening filter, for the conditioning |
+| `taps` | `1025` | samples | length of the band-limited impulse at the raw rate, odd |
+| `kaiser_beta` | `10.0` | - | Kaiser window of the band-limited impulse |
+| `amplitude` | `1e-21` | strain | amplitude of the impulse; the response is kept per unit strain |

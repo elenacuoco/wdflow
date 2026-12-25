@@ -3,7 +3,9 @@ API reference
 
 Trigger generation (``wdf.config``, ``wdf.processes``, ``wdf.observers``,
 ``wdf.structures``) needs ``py4tsa``. The analysis layer (``wdf.analysis``)
-does not, except ``wdf.analysis.path_search`` and ``wdf.analysis.coherent_paths``.
+does not, except ``wdf.analysis.path_search``, ``wdf.analysis.coherent_paths`` and
+the measuring of ``wdf.analysis.whitening_response``. ``wdf.analysis.flow`` needs
+the ``flow`` extra (torch and zuko).
 
 Trigger generation
 -------------------
@@ -357,6 +359,24 @@ wdf.analysis.coherent_paths
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: wdf.analysis.coherent_paths
+   :members:
+
+wdf.analysis.projection
+~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.projection
+   :members:
+
+wdf.analysis.whitening_response
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.whitening_response
+   :members:
+
+wdf.analysis.flow
+~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.flow
    :members:
 
 wdf.analysis.hrss

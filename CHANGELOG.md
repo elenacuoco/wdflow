@@ -9,6 +9,10 @@ Versions follow [semantic versioning](https://semver.org).
 - The `ChirpCos<M>U<r>`, `ChirpCos<M>D<r>` and `Meyer<K>` bases of p4TSA in `Bases` and in the analysis (`wdf.analysis.wavelets`, `wdf.analysis.reconstruction.basis_transform`).
 - `UniversalFactor`, `TieBreak` and `ClockTolerance`: the settings of p4TSA's search of the same names; `StatisticDivisor`, for `wdf.processes.wdf.reconstruct_search`. The defaults are the values used before.
 - `MinFrequencyTransition`: the width of the low-frequency cut of the whitening.
+- `wdf.analysis.flow`: the posterior of named parameters given the whitened data of a network, by a conditional normalizing flow (`PosteriorFlow`, `train_flow`, `draw_examples`; `[flow]`, `[flow.training]`; the `flow` extra).
+- `wdf.analysis.whitening_response`: the response of a run's conditioning and whitening, measured once and applied to a waveform (`measure_response`, `WhiteningResponse`; `[whitening_response]`).
+- `wdf.analysis.projection`: whitened data projected on two quadratures, and the coherent quantities of two series.
+- `wdf.mock`: `coa_phase` and `taper_s` of `cbc_polarisations`, `average` of `measured_psd`, `tapered_start`, `cut_start`, `arrival_index` and `inspiral_frequency`.
 
 ### Changed
 

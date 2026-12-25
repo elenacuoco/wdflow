@@ -39,12 +39,13 @@ classifiers = [
 # `wdf.analysis` needs none of it, so it is an extra rather than a dependency.
 pipeline = ["py4tsa>=4.0.0,<5", "coloredlogs"]
 gnn = ["torch>=2.1", "torch_geometric>=2.5"]
+flow = ["torch>=2.1", "zuko>=1.0"]
 data = ["gwpy>=3.0"]
 dev = ["pytest>=7"]
 tutorials = ["jupyter", "nbclient", "ipykernel"]
 mock = ["pycbc"]
 docs = ["sphinx>=7", "sphinx-rtd-theme>=2", "myst-nb>=1"]
-all = ["wdflow[pipeline,gnn,data,dev,tutorials,mock,docs]"]
+all = ["wdflow[pipeline,gnn,flow,data,dev,tutorials,mock,docs]"]
 
 [project.urls]
 "Homepage" = "https://elenacuoco.github.io/wdflow/"

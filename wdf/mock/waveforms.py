@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from wdf.config.constants import (EIGHT_THIRDS, FIVE_THIRDS, INSPIRAL_RATE_COEFFICIENT, SOLAR_MASS_S,
+                                  THREE_EIGHTHS)
 from wdf.config.defaults import defaults
 
 _MOCK = defaults("mock")
@@ -26,7 +28,8 @@ GLITCH_CLASSES = ("gaussian", "sine_gaussian", "blip", "chirplike", "scattered_l
 
 def cbc_polarisations(mass1, mass2, spin1z=0.0, spin2z=0.0, distance=_CBC["distance"],
                       inclination=_CBC["inclination"], f_lower=_CBC["f_lower"],
-                      sample_rate=_MOCK["sample_rate"], approximant=_CBC["approximant"]):
+                      sample_rate=_MOCK["sample_rate"], approximant=_CBC["approximant"],
+                      coa_phase=_CBC["coa_phase"], taper_s=_CBC["taper_s"]):
     """Plus and cross polarisations of a compact-binary coalescence.
 
     Defaults: ``[mock.waveforms.cbc]`` and ``[mock] sample_rate`` of
@@ -50,14 +53,86 @@ def cbc_polarisations(mass1, mass2, spin1z=0.0, spin2z=0.0, distance=_CBC["dista
     :param sample_rate: sampling rate, Hz.
     :type approximant: str
     :param approximant: any time-domain approximant known to pycbc.
-    :return: tuple -- (hp, hc) as pycbc TimeSeries, merger at t = 0.
+    :type coa_phase: float
+    :param coa_phase: phase at coalescence, radians.
+    :type taper_s: float
+    :param taper_s: half-cosine rise at the start (`tapered_start`), seconds,
+        at most ``[mock.waveforms.cbc] taper_fraction`` of the waveform; zero
+        leaves the start as the approximant gives it.
+    :return: tuple -- (hp, hc) as pycbc TimeSeries, merger at t = 0
+        (`arrival_index`).
     """
     from pycbc.waveform import get_td_waveform
 
-    return get_td_waveform(approximant=approximant, mass1=mass1, mass2=mass2,
-                           spin1z=spin1z, spin2z=spin2z, distance=distance,
-                           inclination=inclination, delta_t=1.0 / sample_rate,
-                           f_lower=f_lower)
+    hp, hc = get_td_waveform(approximant=approximant, mass1=mass1, mass2=mass2,
+                             spin1z=spin1z, spin2z=spin2z, distance=distance,
+                             inclination=inclination, coa_phase=coa_phase,
+                             delta_t=1.0 / sample_rate, f_lower=f_lower)
+    if taper_s > 0.0:
+        n = min(int(taper_s * sample_rate), int(_CBC["taper_fraction"] * len(hp)))
+        for series in (hp, hc):
+            series.data[:] = tapered_start(series.data, n)
+    return hp, hc
+
+
+def tapered_start(series, n):
+    """A series whose first `n` samples rise from zero as half a cosine.
+
+    :type series: array-like
+    :param series: the samples.
+    :type n: int
+    :param n: samples of the rise; zero leaves the series as it is.
+    :return: numpy.ndarray -- a copy.
+    """
+    out = np.array(series, dtype=float)
+    n = min(int(n), out.size)
+    if n > 0:
+        out[:n] *= 0.5 * (1.0 - np.cos(np.pi * np.arange(n) / n))
+    return out
+
+
+def arrival_index(series):
+    """Index of the sample at t = 0, the merger of `cbc_polarisations`.
+
+    :type series: pycbc.types.TimeSeries
+    :param series: a waveform with its own times.
+    :return: int
+    """
+    return -int(round(float(series.start_time) / float(series.delta_t)))
+
+
+def cut_start(series, arrival, before, taper):
+    """A waveform cut at most `before` samples ahead of its arrival, its new
+    start tapered (`tapered_start`); as it is when it begins later than that.
+
+    :type series: array-like
+    :param series: the samples.
+    :type arrival: int
+    :param arrival: index of the arrival (`arrival_index`).
+    :type before: int
+    :param before: samples kept ahead of it.
+    :type taper: int
+    :param taper: samples of the rise given to a start that was cut.
+    :return: tuple -- (samples, index of the arrival among them).
+    """
+    cut = max(int(arrival) - int(before), 0)
+    series = np.array(series, dtype=float)
+    return (tapered_start(series[cut:], taper), int(arrival) - cut) if cut else (series, int(arrival))
+
+
+def inspiral_frequency(chirp_mass, seconds):
+    """The gravitational-wave frequency of a circular binary some time before
+    its merger, at leading order: ``f = (8/3 K t)^(-3/8)`` with
+    ``K = (96/5) pi^(8/3) (G Mc / c^3)^(5/3)``.
+
+    :type chirp_mass: float
+    :param chirp_mass: detector-frame chirp mass, solar masses.
+    :type seconds: float
+    :param seconds: time before the merger.
+    :return: float -- Hz.
+    """
+    k = INSPIRAL_RATE_COEFFICIENT * np.pi ** EIGHT_THIRDS * (float(chirp_mass) * SOLAR_MASS_S) ** FIVE_THIRDS
+    return float((EIGHT_THIRDS * k * float(seconds)) ** -THREE_EIGHTHS)
 
 
 def cbc_track(hp, hc, sample_rate, start_offset, n_points=_TRACK["n_points"],

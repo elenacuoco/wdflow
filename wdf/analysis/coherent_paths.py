@@ -65,6 +65,7 @@ import numpy as np
 import pandas as pd
 
 from wdf.analysis import path_search as ps
+from wdf.analysis.projection import coherence
 from wdf.config.defaults import defaults
 
 _D = defaults("coherent_paths")
@@ -433,15 +434,15 @@ def search_pair(xa, xb, fs, ifos=("H1", "L1"), bad_a=None, bad_b=None, f_low=Non
                 EA, EB, Pa, Pb, ES, NC, OV, EAk, EBk, Pak, Pbk = _measure(
                     ev, tl, lat, sh, (zA, zqA, zB, zqB), kept, c, s, tau, S.pair_rows)
                 X = 0.5 * np.hypot(Pa, Pb)
-                cc = 2 * X / np.maximum(EA + EB, 1e-12)
-                sel = np.sqrt(X * cc) >= cs.keep
+                cc, rho_c = coherence(X, EA, EB)
+                sel = rho_c >= cs.keep
                 if not sel.any():
                     continue
                 g = ev[sel]
                 ids = cand + np.arange(len(g))
                 cand += len(g)
                 Xk = 0.5 * np.hypot(Pak[sel], Pbk[sel])
-                cck = 2 * Xk / np.maximum(EAk[sel] + EBk[sel], 1e-12)
+                cck, rho_ck = coherence(Xk, EAk[sel], EBk[sel])
                 start, end = g["start"].to_numpy(float), g["end"].to_numpy(float)
                 rows.append(pd.DataFrame(dict(
                     candidate=ids, shift=v_, lag=int(lag), theta_grid=float(th), start=start, end=end,
@@ -450,9 +451,9 @@ def search_pair(xa, xb, fs, ifos=("H1", "L1"), bad_a=None, bad_b=None, f_low=Non
                     stat_net=np.sqrt(2.0 * np.clip(g["lam"].to_numpy(float) - np.log(n_grid), 0.0, None)),
                     snr=np.sqrt(np.clip(ES[sel] - NC[sel], 0, None)), n_cells=NC[sel], E_A=EA[sel], E_B=EB[sel],
                     Pa=Pa[sel], Pb=Pb[sel], phase=np.arctan2(Pb[sel], Pa[sel]), X=X[sel], cc=cc[sel],
-                    rho_c=np.sqrt(X[sel] * cc[sel]),
+                    rho_c=rho_c[sel],
                     overlap=OV[sel] / np.maximum(EA[sel] + EB[sel], 1e-12) if tau is not None else np.nan,
-                    E_A_kept=EAk[sel], E_B_kept=EBk[sel], X_kept=Xk, cc_kept=cck, rho_c_kept=np.sqrt(Xk * cck))))
+                    E_A_kept=EAk[sel], E_B_kept=EBk[sel], X_kept=Xk, cc_kept=cck, rho_c_kept=rho_ck)))
                 t = tl[tl.event.isin(g.event)]
                 tiles.append(t.assign(event=t.event.map(dict(zip(g.event.to_numpy(), ids))))
                              .rename(columns={"event": "candidate"}))

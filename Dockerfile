@@ -3,7 +3,7 @@
 #   docker build -t wdflow .
 #   docker run --rm -it -p 8888:8888 -v "$PWD:/work" wdflow
 #
-# The learned stage needs torch and is left out by default, since it roughly
+# The learned stages need torch and are left out by default, since it roughly
 # doubles the image:
 #
 #   docker build -t wdflow --build-arg WITH_TORCH=1 .
@@ -26,7 +26,7 @@ RUN useradd --create-home --uid 1000 wdf
 # image without a GPU never uses.
 RUN if [ "$WITH_TORCH" = "1" ]; then \
         pip install "torch>=2.1" --index-url https://download.pytorch.org/whl/cpu \
-        && pip install "torch_geometric>=2.5" ; \
+        && pip install "torch_geometric>=2.5" "zuko>=1.0" ; \
     fi
 
 # Only what the build reads, so the image carries no repository and no test
