@@ -32,7 +32,7 @@ def planted_f(t):
 
 
 def settings(**kw):
-    par = SimpleNamespace(window=1024, overlap=256, MinFrequency=16.0, **kw)
+    par = SimpleNamespace(window=1024, overlap=256, LowFrequencyCut=16.0, **kw)
     return TrackSettings.from_parameters(par, FS), par
 
 

@@ -36,10 +36,11 @@ ThresholdRule = "block"         # rule for a window's coefficients: block (Cai),
 BlockLength = 0                 # block rule's L, coefficients; 0 = round(ln window) = 7 at 1024
 BlockLambda = 4.505             # block rule's lambda (calibrated for L about 7)
 BlockRemainder = "merge"        # a run's short remainder joins the block before it
-MinFrequency = 16.0             # low-frequency cut of the whitened stream, Hz: the whitening's response is 0 at and below it
 # Bases: the 10 wavelet bases; the local cosine bases are the ridge and reconstruction maps (RidgeBasis, TrackBasis), not candidates of the competition.
 # LocalCos64 (or LocalCos128, valid with the block rule only for window >= 128 L) can be added to the list as an 11th basis.
 Bases = ["Haar", "DaubC4", "DaubC8", "Sym4", "DaubC16", "Sym8", "Coif3", "DaubC24", "Sym12", "Coif5"]  # wavelet competition of each window
+HrssLowFrequency = 16.0         # lower edge of the hrss band, Hz (read with HrssEstimate)
+CompletionLowFrequency = 16.0   # floor of the waveform completion's mask, Hz
 
 # ---- glitch subtraction, with coincidence protection
 GlitchSubtraction = true        # subtract whitened sine-Gaussians fitted to the loud transients
@@ -50,7 +51,7 @@ GlitchAtomCutTau = 5.0          # atoms cut at this many tau on each side
 GlitchTrigger = 13.64           # smallest census peak (robust sigma) that seeds a fit
 GlitchFlag = 6.0                # census flag level (robust sigma)
 GlitchMergeGap = 0.25           # largest gap inside one transient, s
-GlitchCensusLow = 16.0          # lowest census octave, Hz (= MinFrequency)
+GlitchCensusLow = 16.0          # lowest census octave, Hz
 GlitchExtentLow = 64.0          # lowest octave a transient's extent is read from, Hz (skips the whitening's memory)
 GlitchSeedPad = 0.1             # added to half the extent, s
 GlitchStopSNR = 6.0             # the pursuit stops when the best atom is below this whitened SNR

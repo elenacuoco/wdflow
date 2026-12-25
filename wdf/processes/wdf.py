@@ -51,41 +51,6 @@ def use_bases(classify, bases):
     classify.SetBases(",".join(names))
 
 
-def use_min_frequency(classify, f_min, fs):
-    """Leave the coefficients at or below `f_min` out of the competition.
-
-    For a stream that was not cut in the whitening. `wdf` and the segment
-    workers do not call it: the run's `MinFrequency` cuts the whitened stream
-    (`wdf.config.Parameters.whitening_cut`).
-
-    Every candidate drops the coefficients whose tile's upper frequency edge
-    is <= `f_min`, read on its own layout (pyramid levels, packet bands,
-    LocalCos rows): they are out of the window's noise scale, out of the block
-    rule and out of EnWDF, and the trigger holds zeros there (p4TSA
-    `WDF2Classify.SetMinFrequency`).
-
-    :type classify: py4tsa.tsa.WDF2Classify
-    :param classify: the search to restrict.
-    :type f_min: float
-    :param f_min: the minimum frequency, Hz; 0 or less keeps every coefficient
-        and makes no call, so the search is the core's own.
-    :type fs: float
-    :param fs: the rate of the searched stream, Hz.
-    :return: float -- the minimum frequency in force, 0.0 for none.
-    :raises RuntimeError: if a cut is asked of a py4tsa without one.
-    :raises ValueError: if `f_min` is not below fs / 2.
-    """
-    f_min = float(f_min or 0.0)
-    if f_min <= 0.0:
-        return 0.0
-    if not hasattr(classify, "SetMinFrequency"):
-        raise RuntimeError(
-            f"the installed py4tsa has no WDF2Classify.SetMinFrequency, which a minimum frequency of "
-            f"{f_min} Hz needs; install a later release")
-    classify.SetMinFrequency(f_min, float(fs))
-    return f_min
-
-
 def use_block(classify, length, lam):
     """Set the block rule's length L and its lambda in every candidate.
 
@@ -264,11 +229,6 @@ class wdf(Observable):
         otherwise; the list that competes is written back to `WdfParams.bases` (and to
         `WdfParams.Bases` when that was the key given), so the parameters a run dumps name the
         bases it searched.
-
-        `WdfParams.MinFrequency` is not read here: it is the low-frequency cut of the whitened
-        stream, which the segment workers apply (`wdf.config.Parameters.whitening_cut`), so every
-        coefficient competes. On a stream whitened without it, `use_min_frequency` on
-        `wdf2classify` leaves the coefficients below a frequency out.
 
         `WdfParams.BlockRemainder` ("legacy", the default, "merge" or "scaled") sets how the
         block rule judges blocks shorter than round(ln window) (`use_block_remainder`).

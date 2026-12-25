@@ -42,7 +42,7 @@ atoms' tails.
 
 Where to fit (`glitch_seeds`). The census reads the whitened stream: its level
 is the largest ratio of the stream to its robust standard deviation, broadband
-and in each octave from `GlitchCensusLow` (the search's `MinFrequency`) up
+and in each octave from `GlitchCensusLow` (by default `LowFrequencyCut`) up
 (`wdf.processes.census.transients`). A transient whose peak reaches the
 trigger (`GlitchTrigger`) seeds a fit. Its
 **extent** is taken from the broadband stream and the octaves from
@@ -197,8 +197,7 @@ class M4Settings:
     def from_parameters(cls, par):
         """The settings a run asks for, defaults filled in and written back.
 
-        `GlitchCensusLow` defaults to the search's `MinFrequency` when it is
-        set, else to `LowFrequencyCut`; `GlitchExtentLow` to
+        `GlitchCensusLow` defaults to `LowFrequencyCut`, `GlitchExtentLow` to
         `DEFAULT_EXTENT_LOW_FACTOR` times the census's lowest frequency.
 
         :param par: run configuration; it receives every value used.
@@ -212,8 +211,7 @@ class M4Settings:
 
         low = low_frequency_cut(par)
         census_low = get("GlitchCensusLow", _GS["GlitchCensusLow"])
-        census_low = float(getattr(par, "MinFrequency", None) or low if census_low is None
-                           else census_low)
+        census_low = float(low if census_low is None else census_low)
         extent_low = get("GlitchExtentLow", _GS["GlitchExtentLow"])
         out = cls(
             qs=tuple(float(q) for q in get("GlitchQs", DEFAULT_QS)),

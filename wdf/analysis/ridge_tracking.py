@@ -70,8 +70,8 @@ class RidgeSettings:
 
     :param slot_s: slot duration, s (`RidgeSlot`).
     :param octave_step: state width, octaves (`RidgeOctaveStep`).
-    :param f_low: lowest state edge, Hz (`RidgeLowFrequency`, default the
-        search's `MinFrequency`, else `LowFrequencyCut`).
+    :param f_low: lowest state edge, Hz (`RidgeLowFrequency`, default
+        `LowFrequencyCut`).
     :param f_high: highest state edge, Hz (`RidgeHighFrequency`, default the
         Nyquist frequency of the searched stream).
     :param basis: basis of the dense window coefficients (`RidgeBasis`):
@@ -232,8 +232,7 @@ class RidgeSettings:
         out = cls(
             slot_s=slot,
             octave_step=float(get("octave_step", d["octave_step"])),
-            f_low=float(get("f_low", unset("RidgeLowFrequency",
-                                           getattr(par, "MinFrequency", None) or low_frequency_cut(par)))),
+            f_low=float(get("f_low", unset("RidgeLowFrequency", low_frequency_cut(par)))),
             f_high=float(get("f_high", unset("RidgeHighFrequency",
                                              _R["ridge_high_fraction_of_nyquist"] * 0.5 * float(rate)))),
             basis=str(get("basis", d["basis"])),

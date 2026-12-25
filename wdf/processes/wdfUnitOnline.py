@@ -74,8 +74,8 @@ The chain, block by block of `len` seconds:
    read on each side of a sample. `preWhite` is required (0: no warm-up);
    the samples discarded are recorded as `WarmupSamplesDiscarded`.
 3. **The search:** `wdf` at each window of the schedule, with `Bases`,
-   `MinFrequency`, `ThresholdRule`, `BlockLength`, `BlockLambda` and
-   `BlockRemainder` from the parameters. **No glitch subtraction and no
+   `ThresholdRule`, `BlockLength`, `BlockLambda` and `BlockRemainder` from
+   the parameters. **No glitch subtraction and no
    gating:** the online search finds glitches too. Each trigger is labelled
    and kept: with `GlitchLabel` "census" "glitch" when its
    window meets a transient of the causal census of the whitened stream
@@ -137,8 +137,8 @@ from scipy.signal import lfilter
 import math
 
 from wdf.analysis.io import parameters_file_name, search_suffix
-from wdf.config.Parameters import (Parameters, check_bases, low_frequency_cut, reconstruction_mode,
-                                   whitening_cut, window_schedule)
+from wdf.config.Parameters import (Parameters, check_bases, check_removed_keys, low_frequency_cut, reconstruction_mode,
+                                   window_schedule)
 from wdf.config.defaults import defaults, parameter
 from wdf.observers.observer import Observer
 
@@ -316,16 +316,13 @@ class LookaheadWhitening:
     :param start: GPS time of the first sample it whitens.
     :type held: dict
     :param held: ``band`` and ``blend`` with `HoldOutsideBand`, else empty.
-    :type cut: dict or None
-    :param cut: ``low_cut`` and ``cut_width`` of `MinFrequency`
-        (`wdf.config.Parameters.whitening_cut`), or None for no cut.
     """
 
-    def __init__(self, ar, duration, rate, start, held, cut=None):
+    def __init__(self, ar, duration, rate, start, held):
         from wdf.processes.zero_phase_whitening import TruncatedWhitening
 
         filt = TruncatedWhitening(np.asarray(ar, dtype=float), 1, 0, duration=float(duration),
-                                  sampling=float(rate), **held, **(cut or {}))
+                                  sampling=float(rate), **held)
         self.taps, self.support, self.sigma = filt.taps, int(filt.support), float(filt.sigma)
         self.start = float(start)
 
@@ -346,19 +343,6 @@ class LookaheadWhitening:
 AR_MODEL_FIELDS = ("switch_gps", "fit_start", "fit_end", "sigma", "ar")
 
 
-def cut_attributes(cut):
-    """The file attributes of a whitening's low-frequency cut, `MinFrequency`
-    and `MinFrequencyTransition` in Hz, from `whitening_cut`; empty without one.
-
-    :type cut: dict or None
-    :param cut: ``low_cut`` and ``cut_width``, Hz, or None.
-    :return: dict -- the attributes.
-    """
-    if not cut:
-        return {}
-    return dict(MinFrequency=float(cut["low_cut"]), MinFrequencyTransition=float(cut["cut_width"]))
-
-
 def save_ar_models(path, models, attributes):
     """Write the time-stamped sequence of noise models a run applied.
 
@@ -369,9 +353,7 @@ def save_ar_models(path, models, attributes):
     ``ar`` (``(models, ARorder + 1)``, the scale in column 0 and the
     prediction coefficients after it, as `fit_autoregressive` returns them).
     The run's ``ARorder``, ``WhiteningMode``, ``resampling``,
-    ``ZeroPhaseDuration`` and ``itf`` are file attributes, with
-    ``MinFrequency`` and ``MinFrequencyTransition`` when it cut the whitened
-    stream (`cut_attributes`).
+    ``ZeroPhaseDuration`` and ``itf`` are file attributes.
 
     :param path: the file.
     :param models: list of dicts with those fields.
@@ -522,13 +504,6 @@ class wdfUnitOnline:
         if mode not in WHITENING_MODES:
             raise ValueError(f"WhiteningMode {mode!r}: use one of {WHITENING_MODES}")
         self.mode = mode
-        self._cut = whitening_cut(par)
-        if self._cut and mode == "causal":
-            raise ValueError("MinFrequency cuts the whitened stream in the zero-phase whitening; "
-                             "the causal whitening has no cut: use WhiteningMode 'zerophase' or "
-                             "leave MinFrequency unset")
-        if self._cut:
-            par.MinFrequency, par.MinFrequencyTransition = self._cut["low_cut"], self._cut["cut_width"]
         phase = str(getattr(par, "BandPassPhase", None)
                     or (_CAUSAL["BandPassPhase"] if mode == "causal"
                         else _ZEROPHASE["BandPassPhase"])).lower()
@@ -540,6 +515,7 @@ class wdfUnitOnline:
         par.SearchName = getattr(par, "SearchName", None) or default_name
         search_suffix(par)
         self.schedule = window_schedule(par)
+        check_removed_keys(par)
         check_bases(par, self.schedule)
         par.Ncoeff = max(w for w, _ in self.schedule)
         par.Ridge = bool(getattr(par, "Ridge", _ON["Ridge"]))
@@ -794,7 +770,7 @@ class wdfUnitOnline:
 
     def _load_reused(self):
         """`ARModelsFrom`: the other run's model history, checked against this
-        run's model order, whitening, low-frequency cut and rate."""
+        run's model order, whitening and rate."""
         par = self.par
         path = str(getattr(par, "ARModelsFrom", None) or _ON["ARModelsFrom"])
         par.ARModelsFrom = path
@@ -807,10 +783,6 @@ class wdfUnitOnline:
                     resampling=float(par.resampling))
         if self.mode == "zerophase":
             mine["ZeroPhaseDuration"] = float(par.ZeroPhaseDuration)
-            # a file without the cut's attributes was written without a cut
-            none = dict(MinFrequency=0.0, MinFrequencyTransition=0.0)
-            mine.update(none, **cut_attributes(self._cut))
-            attributes = dict(none, **attributes)
         for key, value in mine.items():
             theirs = attributes.get(key)
             if theirs is None or (theirs != value if isinstance(value, str)
@@ -852,7 +824,7 @@ class wdfUnitOnline:
         if self.mode == "causal":
             return CausalPredictionError(ar, np.zeros(0))
         return LookaheadWhitening(ar, self.par.ZeroPhaseDuration, float(self.par.resampling), now,
-                                  self._held, self._cut)
+                                  self._held)
 
     @staticmethod
     def _whitened_stretch(filt, x):
@@ -1543,7 +1515,6 @@ class wdfUnitOnline:
                           resampling=float(par.resampling), itf=str(par.itf))
         if self.mode == "zerophase":
             attributes["ZeroPhaseDuration"] = float(par.ZeroPhaseDuration)
-            attributes.update(cut_attributes(self._cut))
         save_ar_models(par.ARModelsFile, result.models, attributes)
         if self._census is not None:
             pd.DataFrame(result.census).to_csv(f"{self.dir}GlitchCensusOnline{suffix}.csv",

@@ -61,8 +61,8 @@ class CensusSettings:
         (`GlitchTrigger`).
     :param flag: level of a transient's samples (`GlitchFlag`).
     :param merge_s: largest gap inside one transient, s (`GlitchMergeGap`).
-    :param low: lowest octave, Hz (`GlitchCensusLow`, default `MinFrequency`,
-        else `LowFrequencyCut`).
+    :param low: lowest octave, Hz (`GlitchCensusLow`, default
+        `LowFrequencyCut`).
     :param extent_low: lowest octave of the extent, Hz (`GlitchExtentLow`,
         default `[glitch_subtraction] extent_low_factor` times `low`).
     :param pad: added on each side of a transient's extent, s
@@ -100,8 +100,7 @@ class CensusSettings:
             return default if value is None else value
 
         low = get("GlitchCensusLow", _GS["GlitchCensusLow"])
-        low = float(getattr(par, "MinFrequency", None) or low_frequency_cut(par) if low is None
-                    else low)
+        low = float(low_frequency_cut(par) if low is None else low)
         extent_low = get("GlitchExtentLow", _GS["GlitchExtentLow"])
         out = cls(trigger=float(get("GlitchTrigger", gs.DEFAULT_TRIGGER)),
                   flag=float(get("GlitchFlag", gs.DEFAULT_FLAG)),

@@ -335,11 +335,6 @@ def test_the_stream_is_rebuilt_inside_the_segment_when_the_data_start_late():
     k = int(round((first_l - first) * rate))
     far = int(20 * rate)
     assert y_l[far:far + int(60 * rate)] == pytest.approx(y[k + far:k + far + int(60 * rate)], rel=1e-9, abs=1e-12)
-    # a run that cut its stream is not rebuilt with a history that holds no cut, or another one
-    par.MinFrequency, par.MinFrequencyTransition = 16.0, 1.0
-    with pytest.raises(ValueError, match="low-frequency cut"):
-        whitened_stream(reader(x), par, history, (t0, t1), 1045.0, 1150.0, settings=s)
-    par.MinFrequency = par.MinFrequencyTransition = None
     # the run's glitch atoms are subtracted before the whitening
     atom = Atom(centre=1100.0, frequency=100.0, q=8.0, alpha=50.0, beta=0.0, snr=10.0, rate=float(rate),
                 half_length=int(rate))

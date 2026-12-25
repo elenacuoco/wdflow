@@ -36,7 +36,7 @@ def parameters(ifo, outdir, **kw):
 
     par = dict(sampling=4096, ResamplingFactor=2, window=1024, overlap=256, threshold=5.0,
                channel=f"{ifo}:TEST", itf=ifo, ARorder=60, learn=20, len=1.0,
-               LowFrequencyCut=12.0, BandPassFilter="butterworth", MinFrequency=16.0,
+               LowFrequencyCut=12.0, BandPassFilter="butterworth",
                BlockRemainder="merge", ARRefitInterval=0.0, ARFitContext=5.0,
                RidgeBackground=64.0, RidgeBackgroundMinimum=32.0, WhiteningMode="zerophase",
                ZeroPhaseDuration=8.0, outdir=outdir + "/", run="snapshot",

@@ -138,26 +138,6 @@ def low_frequency_cut(par):
     return DEFAULT_LOW_FREQUENCY_CUT_HZ if value is None else float(value)
 
 
-def whitening_cut(par):
-    """The low-frequency cut of the whitened stream a run asks for, as the
-    keyword arguments `low_cut` and `cut_width` of `TruncatedWhitening`.
-
-    `MinFrequency` is the cut, Hz (unset or 0: none); `MinFrequencyTransition`
-    the width of its raised cosine, Hz, the band-edge blend of the whitening
-    (`[whitening.zero_phase] band_blend_hz`) when unset.
-
-    :param par: run configuration.
-    :return: dict -- ``{"low_cut": Hz, "cut_width": Hz}``, empty without a cut.
-    """
-    low = parameter(par, "MinFrequency", "search")
-    if low is None or float(low) <= 0.0:
-        return {}
-    width = parameter(par, "MinFrequencyTransition", "search")
-    if width is None:
-        width = defaults("whitening.zero_phase")["band_blend_hz"]
-    return dict(low_cut=float(low), cut_width=float(width))
-
-
 #: The rules for the coefficients of a window `ThresholdRule` may name, as
 #: p4TSA's `WaveletThreshold` spells them.
 THRESHOLD_RULES = ("block", "dohonojohnston", "cuoco")
@@ -234,6 +214,30 @@ def check_bases(par, schedule):
                     f"Remove it from Bases, lower its M, or lengthen the window.")
 
 
+#: Keys the package no longer has, with what to do in their place.
+REMOVED_KEYS = {
+    "MinFrequency": "the search has no low-frequency cut: drop the triggers below a frequency after the search, "
+                    "from their frequency columns, and set the lower edge of the other stages with "
+                    "GlitchCensusLow, RidgeLowFrequency, HrssLowFrequency and CompletionLowFrequency",
+}
+
+
+def check_removed_keys(par):
+    """Refuse a run that asks for something a removed key did.
+
+    A key of `REMOVED_KEYS` that is None or 0 asked for nothing and is
+    accepted.
+
+    :param par: run configuration.
+    :return: None
+    :raises ValueError: naming the key, its value and what replaces it.
+    """
+    for key, instead in REMOVED_KEYS.items():
+        value = getattr(par, key, None)
+        if value:
+            raise ValueError(f"{key} = {value!r}: the key was removed; {instead}")
+
+
 #: The table of a configuration file whose sub-tables override the run's
 #: values for one detector.
 DETECTOR_TABLE = "detectors"
@@ -263,6 +267,7 @@ def load_config(path, ifo=None, **overrides):
     :return: Parameters
     :raises KeyError: if `ifo` is given and the file has no table for it while
         it has detector tables.
+    :raises ValueError: if a removed key is set (`check_removed_keys`).
     """
     import os
 
@@ -285,7 +290,9 @@ def load_config(path, ifo=None, **overrides):
         data["itf"] = ifo
     data.update(overrides)
     data["ConfigFile"] = os.path.abspath(str(path))
-    return Parameters(**data)
+    par = Parameters(**data)
+    check_removed_keys(par)
+    return par
 
 
 #: Stage 2 of the network workflow (`Reconstruction`): "wavegram", the

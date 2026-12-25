@@ -53,7 +53,7 @@ def test_the_census_is_causal():
     level read before t."""
     from types import SimpleNamespace
 
-    s = CensusSettings.from_parameters(SimpleNamespace(MinFrequency=16.0, LowFrequencyCut=12.0))
+    s = CensusSettings.from_parameters(SimpleNamespace(GlitchCensusLow=16.0, LowFrequencyCut=12.0))
     rate = 2048.0
     rng = np.random.default_rng(4)
     w = rng.standard_normal(int(60 * rate))

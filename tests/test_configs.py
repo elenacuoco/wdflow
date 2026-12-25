@@ -42,8 +42,7 @@ def test_the_detector_tables_apply(name):
     assert h1.itf == "H1" and v1.learn == 600
     assert h1.Bases == TEN_BASES
     assert (h1.window, h1.overlap, h1.threshold, h1.BlockRemainder) == (1024, 256, 5.0, "merge")
-    # the causal whitening has no low-frequency cut, so the causal search sets none
-    assert getattr(h1, "MinFrequency", None) == (None if name == "online" else 16.0)
+    assert h1.GlitchCensusLow == h1.RidgeLowFrequency == h1.HrssLowFrequency == h1.CompletionLowFrequency == 16.0
     with pytest.raises(KeyError):
         load_config(CONFIGS[name], "K1")
 
@@ -63,7 +62,7 @@ def test_online_zerophase_is_online_with_the_offline_whitening():
     on, zp = load_config(CONFIGS["online"], "H1"), load_config(CONFIGS["online_zerophase"], "H1")
     off = load_config(CONFIGS["offline"], "H1")
     differ = {"ConfigFile", "SearchName", "run", "BandPassPhase", "WhiteningMode", "ZeroPhaseFilter",
-              "ZeroPhaseDuration", "HoldOutsideBand", "MinFrequency", "GlitchCensusLow"}
+              "ZeroPhaseDuration", "HoldOutsideBand"}
     a, b = vars(on), vars(zp)
     assert {k for k in set(a) | set(b) if a.get(k) != b.get(k)} == differ
     assert zp.WhiteningMode == "zerophase" and zp.BandPassPhase == off.BandPassPhase == "zero"
@@ -144,7 +143,7 @@ def test_the_check_agrees_with_the_core(window, basis):
 
     par = Parameters(window=window, overlap=window // 4, Bases=["Haar", basis],
                      ThresholdRule="block", BlockLength=0, threshold=5.0, sampling=2048,
-                     resampling=2048, Ncoeff=window, MinFrequency=16.0, sigma=1.0)
+                     resampling=2048, Ncoeff=window, sigma=1.0)
     try:
         wdf(par)
         core = True
@@ -245,16 +244,15 @@ def test_every_key_has_a_default_or_is_required(path):
 C20 = os.path.join(ROOT, "configs", "offline_c20.toml")
 
 
-def test_the_offline_c20_configuration_is_the_offline_one_from_20_hz():
-    """configs/offline_c20.toml is offline_default.toml with a search band from 20 Hz, ridge
-    map and input rate, its keys commented and read, and it builds its worker."""
+def test_the_offline_c20_configuration_is_the_offline_one_with_the_ridge_from_20_hz():
+    """configs/offline_c20.toml is offline_default.toml with the ridge from 20 Hz, its
+    map and the input rate, its keys commented and read, and it builds its worker."""
     off, c20 = load_config(CONFIGS["offline"], "H1"), load_config(C20, "H1")
     a, b = vars(off), vars(c20)
     assert {k for k in set(a) | set(b) if a.get(k) != b.get(k)} == {
-        "ConfigFile", "SearchName", "run", "sampling", "MinFrequency", "RidgeLowFrequency",
-        "RidgeBasis"}
-    assert (c20.sampling, c20.MinFrequency, c20.RidgeLowFrequency, c20.RidgeBasis) == \
-        (4096, 20.0, 20.0, "LocalCos64")
+        "ConfigFile", "SearchName", "run", "sampling", "RidgeLowFrequency", "HrssLowFrequency",
+        "CompletionLowFrequency", "RidgeBasis"}
+    assert (c20.sampling, c20.RidgeLowFrequency, c20.RidgeBasis) == (4096, 20.0, "LocalCos64")
     assert load_config(C20, "V1").ZeroPhaseDuration == 32.0
     for key, line in assignments(C20):
         assert "#" in line, f"{key} has no comment"
@@ -271,3 +269,24 @@ def test_the_offline_c20_worker_builds_at_2048_hz():
     assert worker.par.SearchName == "offline_c20" and float(worker.par.resampling) == 2048.0
     rs = RidgeSettings.from_parameters(worker.par, float(worker.par.resampling))
     assert rs.edges()[0] == 20.0
+
+
+def test_a_removed_key_is_refused_by_name(tmp_path):
+    """A frequency cut asked of the search is an error, not a key read by nothing; 0 asked for none."""
+    path = tmp_path / "old.toml"
+    path.write_text("window = 1024\nMinFrequency = 16.0\n")
+    with pytest.raises(ValueError, match="MinFrequency = 16.0: the key was removed.*after the search"):
+        load_config(path)
+    assert load_config(path, MinFrequency=0.0).window == 1024
+
+
+def test_the_workers_refuse_a_removed_key():
+    pytest.importorskip("py4tsa")
+    from wdf.processes.wdfUnitDSWorker import wdfUnitDSWorker
+    from wdf.processes.wdfUnitOnline import wdfUnitOnline
+
+    for worker, name in ((wdfUnitDSWorker, "offline"), (wdfUnitOnline, "online")):
+        par = load_config(CONFIGS[name], "H1", sampling=4096, channel="H1:TEST")
+        par.MinFrequency = 16.0
+        with pytest.raises(ValueError, match="MinFrequency"):
+            worker(par)

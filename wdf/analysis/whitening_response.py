@@ -17,8 +17,8 @@ rate and nothing folds. A waveform given at the raw rate is brought to the
 stream's rate in the same way before the convolution.
 
 A response holds for the settings it was measured with and no other: the
-conditioning, the length of the whitening, its low-frequency cut and the noise
-model. `whitening_settings` lists them; they are written with the response, and
+conditioning, the length of the whitening and the noise model.
+`whitening_settings` lists them; they are written with the response, and
 `WhiteningResponse.load` refuses a file measured with different ones.
 
 Needs py4tsa, as the conditioning does; a stored response is read and applied
@@ -100,9 +100,8 @@ def whitened_image(read, par, history, segment, start, end, waveform, rate, firs
 def whitening_settings(par, history, gps):
     """What the response of a run depends on, with the noise model in force at
     `gps`: the conditioning as `BandPassDownSampling` resolves it from `par`,
-    its block, the length of the whitening, the low-frequency cut the models
-    were applied with, and the model itself (a digest of its coefficients, and
-    sigma).
+    its block, the length of the whitening, and the model itself (a digest of
+    its coefficients, and sigma).
 
     :param par: the run's configuration; not changed.
     :type history: hrss.ModelHistory
@@ -112,14 +111,13 @@ def whitening_settings(par, history, gps):
     from wdf.processes.BandPassDownSampling import BandPassDownSampling
 
     band = BandPassDownSampling(copy.copy(par))
-    model, cut = history.models[history.index_at(gps)], history.cut or {}
+    model = history.models[history.index_at(gps)]
     ar = np.asarray(model["ar"], dtype="<f8")
     return dict(sampling=float(band.sampling), resampling=float(band.resampling), BandPassFilter=band.family,
                 BandPassPhase=band.phase, low_edge_hz=float(band.low_freq_hp), high_edge_hz=float(band.cutoff_frequency),
                 order=int(band.order), highpass_order=int(getattr(band, "highpass_order", 0)),
                 lowpass_order=int(getattr(band, "lowpass_order", 0)), len=float(par.len),
-                ZeroPhaseDuration=float(history.duration), MinFrequency=float(cut.get("low_cut", 0.0)),
-                MinFrequencyTransition=float(cut.get("cut_width", 0.0)), ARorder=int(ar.size - 1),
+                ZeroPhaseDuration=float(history.duration), ARorder=int(ar.size - 1),
                 ar_sha256=hashlib.sha256(ar.tobytes()).hexdigest(), sigma=float(model["sigma"]))
 
 

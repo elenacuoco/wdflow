@@ -40,7 +40,7 @@ TILES = (T0 + CHIRP_AT + np.array([0.0, 0.5, 1.5, 2.6]),
 
 
 def settings(**kw):
-    par = SimpleNamespace(MinFrequency=16.0, **kw)
+    par = SimpleNamespace(**{"CompletionLowFrequency": 16.0, **kw})
     return CompletionSettings.from_parameters(par, FS), par
 
 
