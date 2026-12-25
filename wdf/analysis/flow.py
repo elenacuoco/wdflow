@@ -265,6 +265,14 @@ class PosteriorFlow(nn.Module):
         """
         return -self(x).log_prob((parameters - self.mean) / self.std).mean()
 
+    def _ordered(self):
+        """The ordered inverse of the flow as its weights are now, made again
+        only when they have changed."""
+        state = [(id(p), p._version, p.device) for p in self.flow.parameters()]
+        if getattr(self, "_ordered_inverse", (None,))[0] != state:
+            self._ordered_inverse = state, _OrderedInverse(self.flow, len(self.settings.parameters))
+        return self._ordered_inverse[1]
+
     def _sampled(self, x, samples, seed, batch, inverse="passes"):
         """Per batch of windows, the standardised draws ``(samples, windows,
         parameters)`` and a function that gives their log density."""
@@ -282,7 +290,7 @@ class PosteriorFlow(nn.Module):
             with torch.no_grad(), torch.random.fork_rng(devices=devices, enabled=seed is not None):
                 if seed is not None:
                     torch.manual_seed(int(seed))
-                ordered = _OrderedInverse(self.flow, len(self.settings.parameters)) if inverse == "ordered" else None
+                ordered = self._ordered() if inverse == "ordered" else None
                 for a in range(0, len(x), int(batch)):
                     part = torch.as_tensor(x[a:a + int(batch)], dtype=torch.float32, device=self.device)
                     if ordered is not None:

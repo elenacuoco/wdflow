@@ -187,3 +187,12 @@ def test_the_ordered_inverse_gives_the_draws_of_zuko(parameters, hidden):
         assert torch.allclose(density, model.flow(context).log_prob(q), atol=1e-2)
     with pytest.raises(ValueError, match="inverse"):
         model.draws(x, inverse="other")
+
+
+def test_the_ordered_inverse_follows_the_weights():
+    model = fl.PosteriorFlow(tiny(), device="cpu")
+    x = np.random.default_rng(2).standard_normal((3, 2, WINDOW))
+    before = model.draws(x, samples=20, seed=0, inverse="ordered")
+    model.load_state_dict(fl.PosteriorFlow(tiny(seed=9), device="cpu").state_dict())
+    after = model.draws(x, samples=20, seed=0, inverse="ordered")
+    assert not np.allclose(before, after) and np.allclose(after, model.draws(x, samples=20, seed=0), atol=1e-3)
