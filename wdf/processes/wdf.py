@@ -16,7 +16,7 @@ from py4tsa.tsa import WDF2Classify, EventFullFeatured
 from wdf.observers.observable import Observable
 from wdf.config import Parameters
 from wdf.config.Parameters import threshold_rule
-from wdf.config.defaults import parameter
+from wdf.config.defaults import defaults, parameter
 
 
 def use_bases(classify, bases):
@@ -26,7 +26,12 @@ def use_bases(classify, bases):
     followed by ``P`` and a depth for that uniform level of its wavelet-packet
     tree (``"Coif1P6"``, `wdf.analysis.wavelets.packet_depth`), or
     ``LocalCos`` followed by a segment length M for the local cosine basis
-    (``"LocalCos128"``; under the block rule M <= window / round(ln window)).
+    (``"LocalCos128"``; under the block rule M <= window / round(ln window)),
+    or ``ChirpCos<M>U<r>`` / ``ChirpCos<M>D<r>`` for the chirping local cosine
+    basis whose atoms rise / fall by r rows per segment, r an integer or a
+    decimal number (``"ChirpCos64U1"``, ``"ChirpCos64U0.5"``), or ``Meyer`` followed by its first band
+    edge K in DCT bins for the Meyer wavelet basis (``"Meyer8"``,
+    `wdf.analysis.wavelets.meyer_edge`).
 
     :type classify: py4tsa.tsa.WDF2Classify
     :param classify: the search whose candidates are replaced.
@@ -146,6 +151,88 @@ def use_block_remainder(classify, mode):
     return mode
 
 
+def use_setting(search, key, value):
+    """Set one value of a p4TSA search through ``Set<key>`` and read it back.
+
+    :type search: py4tsa.tsa.WDF2Classify or py4tsa.tsa.WDF2Reconstruct
+    :param search: the search to set.
+    :type key: str
+    :param key: the configuration key, the name of the setter without `Set`.
+    :param value: the value, of the type of the default in ``[search]``.
+    :return: the value in force. With a py4tsa without the setter the default
+        needs no call, being the value the core uses.
+    :raises RuntimeError: if another value is asked of a py4tsa without the
+        setter.
+    :raises ValueError: on a value the core refuses.
+    """
+    default = defaults("search")[key]
+    kind = type(default)
+    value = kind(value)
+    if not hasattr(search, f"Set{key}"):
+        if value != default:
+            raise RuntimeError(f"the installed py4tsa has no {type(search).__name__}.Set{key}, which "
+                               f"{key} {value!r} needs; install a later release")
+        return value
+    getattr(search, f"Set{key}")(value)
+    return kind(getattr(search, f"Get{key}")())
+
+
+def configure_search(search, par):
+    """Set a p4TSA search from the run's configuration: the block rule
+    (`BlockLength`, `BlockLambda`), the candidate bases (`Bases`, or `bases`),
+    `BlockRemainder`, and the values of one call each: `UniversalFactor`, the factor of
+    the universal threshold of the dohonojohnston and cuoco rules; `TieBreak`,
+    which of two candidates with the same statistic wins, "later" or "earlier"
+    in the list of bases; `ClockTolerance`, samples, how far the start of a
+    chunk may lie from the end of the data it continues. The values in force
+    are written back to `par`.
+
+    :type search: py4tsa.tsa.WDF2Classify or py4tsa.tsa.WDF2Reconstruct
+    :param search: the search to set.
+    :type par: wdf.config.Parameters.Parameters
+    :param par: run configuration.
+    :return: the search.
+    """
+    length, lam = use_block(search, getattr(par, "BlockLength", None), parameter(par, "BlockLambda", "search"))
+    if length is not None:
+        par.BlockLength, par.BlockLambda = length, lam
+    given = parameter(par, "Bases", "search")
+    bases = given if given is not None else getattr(par, "bases", None)
+    if bases is not None:
+        use_bases(search, bases)
+    par.bases = search.GetBases().split(",") if hasattr(search, "GetBases") else None
+    if given is not None:
+        par.Bases = par.bases
+    remainder = parameter(par, "BlockRemainder", "search")
+    if remainder is not None:
+        par.BlockRemainder = use_block_remainder(search, remainder)
+    par.UniversalFactor = use_setting(search, "UniversalFactor", parameter(par, "UniversalFactor", "search"))
+    par.TieBreak = use_setting(search, "TieBreak", parameter(par, "TieBreak", "search"))
+    par.ClockTolerance = use_setting(search, "ClockTolerance", parameter(par, "ClockTolerance", "search"))
+    return search
+
+
+def reconstruct_search(par, rule=None):
+    """p4TSA's `WDF2Reconstruct` for a run's configuration, set as the search
+    of `wdf` (`configure_search`), with `StatisticDivisor`, the divisor d of
+    its window statistic ``sqrt(E) / (d sigma)``.
+
+    :type par: wdf.config.Parameters.Parameters
+    :param par: run configuration: `window`, `overlap`, `threshold`, `sigma`,
+        `Ncoeff` and the keys of `configure_search`.
+    :param rule: the rule for the coefficients of a window; None for the run's
+        `ThresholdRule`.
+    :return: py4tsa.tsa.WDF2Reconstruct
+    """
+    from py4tsa.tsa import WDF2Reconstruct
+
+    rule = threshold_rule(par) if rule is None else rule
+    search = configure_search(WDF2Reconstruct(par.window, par.overlap, par.threshold, par.sigma, par.Ncoeff, rule),
+                              par)
+    par.StatisticDivisor = use_setting(search, "StatisticDivisor", parameter(par, "StatisticDivisor", "search"))
+    return search
+
+
 class wdf(Observable):
 
     """
@@ -182,6 +269,9 @@ class wdf(Observable):
 
         `WdfParams.BlockRemainder` ("legacy", the default, "merge" or "scaled") sets how the
         block rule judges blocks shorter than round(ln window) (`use_block_remainder`).
+
+        `WdfParams.UniversalFactor`, `WdfParams.TieBreak` and `WdfParams.ClockTolerance` are the
+        core's settings of the same names (`configure_search`).
         """
         Observable.__init__(self)
         self.parameters = WdfParams
@@ -196,23 +286,7 @@ class wdf(Observable):
             self.parameters.Ncoeff,
             wTh,
         )
-        length, lam = use_block(self.wdf2classify, getattr(self.parameters, "BlockLength", None),
-                                parameter(self.parameters, "BlockLambda", "search"))
-        if length is not None:
-            self.parameters.BlockLength, self.parameters.BlockLambda = length, lam
-        given = parameter(self.parameters, "Bases", "search")
-        bases = given if given is not None else getattr(self.parameters, "bases", None)
-        if bases is not None:
-            use_bases(self.wdf2classify, bases)
-        if hasattr(self.wdf2classify, "GetBases"):
-            self.parameters.bases = self.wdf2classify.GetBases().split(",")
-        else:
-            self.parameters.bases = None
-        if given is not None:
-            self.parameters.Bases = self.parameters.bases
-        remainder = parameter(self.parameters, "BlockRemainder", "search")
-        if remainder is not None:
-            self.parameters.BlockRemainder = use_block_remainder(self.wdf2classify, remainder)
+        configure_search(self.wdf2classify, self.parameters)
         f_min = parameter(self.parameters, "MinFrequency", "search")
         if f_min:
             self.parameters.MinFrequency = use_min_frequency(
