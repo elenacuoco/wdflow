@@ -168,11 +168,10 @@ class wdfUnitOffline(wdfUnitDSWorker):
 
         :return: tuple -- (samples, GPS time of the first).
         """
-        from py4tsa.tsa import FrameIChannel
         from py4tsa.tsa import SeqView_double_t as SV
 
         ds = BandPassDownSampling(self.par)
-        streaming = FrameIChannel(self.par.file, self.par.channel, 1.0, gpsStart)
+        streaming = self._stream(1.0, gpsStart)
         data = SV()
         pieces, first = [], None
         for _ in range(int(self.par.preWhite)):

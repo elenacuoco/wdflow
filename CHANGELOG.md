@@ -11,6 +11,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `wdf.analysis.flow`: the posterior of named parameters given the whitened data of a network, by a conditional normalizing flow (`PosteriorFlow`, `train_flow`, `draw_examples`; `[flow]`, `[flow.training]`; the `flow` extra).
 - `wdf.analysis.whitening_response`: the response of a run's conditioning and whitening, measured once and applied to a waveform (`measure_response`, `WhiteningResponse`; `[whitening_response]`).
 - `wdf.analysis.projection`: whitened data projected on two quadratures, and the coherent quantities of two series.
+- `wdf.processes.frame_stream`: a stretch of a channel decoded once (`DecodedStrain`) and served in blocks with the interface of `FrameIChannel` (`FrameStream`). `DecodeSegment` (`[worker]`, false by default) and the argument `strain` of `segmentProcess` read the segment's strain from the frames once; the triggers are the same.
 - `wdf.mock`: `coa_phase` and `taper_s` of `cbc_polarisations`, `average` of `measured_psd`, `tapered_start`, `cut_start`, `arrival_index` and `inspiral_frequency`.
 
 ### Changed

@@ -76,6 +76,12 @@ wdf.processes.wdf
 .. automodule:: wdf.processes.wdf
    :members:
 
+wdf.processes.frame_stream
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.processes.frame_stream
+   :members:
+
 wdf.processes.BandPassDownSampling
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
