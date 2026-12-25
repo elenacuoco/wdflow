@@ -22,6 +22,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `local_cosine` and `inverse_local_cosine` fold the segment edges on the segments: the same values to the bit, about 1.5x faster.
 - The samples pass between p4TSA and NumPy in one call per block (`SeqView_double_t.from_array`, `to_array`): the same values.
 - `BandPassDownSampling.response_db` computes the response of a design once (`response_cache`, `[bandpass]`).
+- `gwosc_frame_reader` reads with p4TSA's `FrameIChannel` in place of gwpy (`frame_stream.read_frames`): the same values.
 
 ### Removed
 

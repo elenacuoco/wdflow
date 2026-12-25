@@ -55,8 +55,8 @@ models (`initial_models`), the glitch census and fit through them, then
 `choose_noise_model` on the cleaned stream.
 
 Every default is in the table ``[noise_model]`` of wdf/config/defaults.toml.
-`gwosc_frame_reader` reads GWOSC frame files (strain and masks) through
-gwpy.
+`gwosc_frame_reader` reads GWOSC frame files (strain and masks) with
+p4TSA's frame reader.
 """
 from __future__ import annotations
 
@@ -653,14 +653,15 @@ def save_noise_models(path, models, par):
 
 # ------------------------------------------------------------------ GWOSC frames
 def gwosc_frame_reader(pattern):
-    """A reader of GWOSC frame files through gwpy.
+    """A reader of GWOSC frame files.
 
     :param pattern: glob of the files with ``{ifo}`` for the detector, e.g.
         ``"/data/{ifo}/*.gwf"``; the files are named
         ``<...>-<gps>-<seconds>.gwf``.
     :return: callable -- ``read(channel, a, b) -> (samples, rate)`` over
         ``[a, b)``, NaN where no file holds them, ``(None, None)`` when none
-        does; the detector is the channel's prefix.
+        does; the detector is the channel's prefix. It raises ValueError
+        when a file does not hold the channel over the span of its name.
     """
     def files(ifo):
         out = {}
@@ -671,21 +672,17 @@ def gwosc_frame_reader(pattern):
         return out
 
     def read(channel, a, b):
-        from gwpy.timeseries import TimeSeries
+        from wdf.processes.frame_stream import read_frames
 
-        parts, rate = [], None
-        for g, (path, n) in sorted(files(channel.split(":")[0]).items()):
-            lo, hi = max(g, a), min(g + n, b)
-            if lo < hi:
-                ts = TimeSeries.read(path, channel, start=lo, end=hi)
-                rate = float(ts.sample_rate.value)
-                parts.append((lo, np.asarray(ts.value, dtype=float)))
-        if rate is None:
+        pieces = [(path, max(g, a), min(g + n, b)) for g, (path, n) in sorted(files(channel.split(":")[0]).items())
+                  if g < b and g + n > a]
+        if not pieces:
             return None, None
-        out = np.full(int(round((b - a) * rate)), np.nan)
-        for lo, v in parts:
-            i = int(round((lo - a) * rate))
-            out[i:i + v.size] = v[:max(out.size - i, 0)]
-        return out, rate
+        strain = read_frames(pieces, channel, a, b)
+        for path, lo, hi in pieces:
+            if strain is None or not (strain.complete or strain.available[
+                    int(round((lo - a) / strain.step)):int(round((hi - a) / strain.step))].all()):
+                raise ValueError(f"{path} does not hold {channel} over [{lo}, {hi})")
+        return strain.samples, 1.0 / strain.step
 
     return read

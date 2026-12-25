@@ -113,6 +113,44 @@ class DecodedStrain:
         return SV.from_array(float(start), self.step, self.samples[first:first + n])
 
 
+def read_frames(pieces, channel, start, stop):
+    """One stretch of a channel held in several frame files.
+
+    :type pieces: list[tuple[str, float, float]]
+    :param pieces: ``(file, first, last)``: each file and the GPS span it is
+        read over.
+    :type channel: str
+    :param channel: the channel.
+    :type start: float
+    :param start: GPS time of the first sample.
+    :type stop: float
+    :param stop: GPS time of the end.
+    :return: DecodedStrain or None -- the stretch, NaN and not `available`
+        where no file holds it; None when no file holds any of it.
+    :raises ValueError: when the files have different sampling intervals.
+    """
+    samples = held = step = None
+    for file, first, last in pieces:
+        first, last = max(float(first), float(start)), min(float(last), float(stop))
+        piece = DecodedStrain.read(file, channel, first, last) if first < last else None
+        if piece is None:
+            continue
+        if samples is None:
+            step = piece.step
+            samples = np.full(int(round((float(stop) - float(start)) / step)), np.nan)
+            held = np.zeros(samples.size, dtype=bool)
+        elif piece.step != step:
+            raise ValueError(f"{channel}: samples every {piece.step} s in {file}, every {step} s in the files before")
+        at = int(round((piece.start - float(start)) / step))
+        values = piece.samples[:samples.size - at]
+        there = np.ones(values.size, dtype=bool) if piece.complete else piece.available[:values.size]
+        samples[at:at + values.size][there] = values[there]
+        held[at:at + values.size] |= there
+    if samples is None:
+        return None
+    return DecodedStrain(samples, start, step, None if held.all() else held)
+
+
 class FrameStream:
     """Consecutive blocks of a channel, with the interface of `FrameIChannel`.
 
