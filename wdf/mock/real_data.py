@@ -76,18 +76,19 @@ def read_strain(frames, channels, start_gps, duration):
     :type duration: float
     :param duration: span to read, seconds.
     :return: tuple -- ({ifo: samples}, sample_rate).
+    :raises ValueError: when the files of a detector do not hold all of the span.
     """
-    from gwpy.timeseries import TimeSeries
+    from wdf.processes.frame_stream import read_frames
 
     strain, rate = {}, None
     for ifo, path in frames.items():
-        # gwpy reads a list of files as one series, which is what a stretch
-        # split only by the container's size limit has to be.
-        source = list(path) if isinstance(path, (list, tuple)) else path
-        series = TimeSeries.read(source, channels[ifo], start=start_gps,
-                                 end=start_gps + duration)
-        strain[ifo] = np.asarray(series.value, dtype=float)
-        rate = float(series.sample_rate.value) if rate is None else rate
+        stop = start_gps + duration
+        files = path if isinstance(path, (list, tuple)) else [path]
+        series = read_frames([(str(f), start_gps, stop) for f in files], channels[ifo], start_gps, stop)
+        if series is None or not series.complete:
+            raise ValueError(f"the frames of {ifo} do not hold all of {channels[ifo]} over [{start_gps}, {stop})")
+        strain[ifo] = series.samples
+        rate = 1.0 / series.step if rate is None else rate
     return strain, rate
 
 

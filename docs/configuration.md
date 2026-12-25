@@ -213,6 +213,8 @@ default of a library argument or setting of the module the table is named after.
 | `WhiteningExtraSize` | unset | samples | whitening look-ahead buffered past each output block; unset: max(WhiteningExtraSeconds * resampling, filter latency) |
 | `WhiteningExtraSeconds` | `20.0` | s | look-ahead of the whitening when WhiteningExtraSize is unset, at the resampled rate |
 | `ZeroPhaseDuration` | unset | s | length of the truncated whitening filter, read half ahead; unset: [whitening.zero_phase] truncation_s |
+| `DecodeSegment` | `false` | bool | decode the strain of the segment once and serve every block from memory; false: each block is read from the frames, which decompresses the whole frame every time |
+| `sample_grid_tolerance` | `0.001` | samples | largest distance of a block's start and length from the sample grid of the decoded strain (implementation setting) |
 | `frame_retries` | `100` | count | one-second steps tried forward from the segment start to find the first frame (implementation setting) |
 
 ### `[search]`
@@ -293,6 +295,7 @@ default of a library argument or setting of the module the table is named after.
 
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
+| `response_cache` | `32` | count | band-pass responses kept for the filters built again with the same design (implementation setting) |
 | `BandPassFilter` | `"cheby2"` | name | family of the band-pass: "cheby2" (Chebyshev type II band-pass) or "butterworth" (high-pass cascaded with a low-pass) |
 | `BandPassPhase` | `"zero"` | name | how the band-pass is applied: "zero" (forward and backward, one block of latency) or "causal" (forward only) |
 | `FilterOrder` | `10` | count | order of the Chebyshev type II band-pass |

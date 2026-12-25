@@ -14,6 +14,8 @@ __project__ = "wdf"
 
 
 import logging
+from functools import lru_cache
+
 from wdf.structures.array2SeqView import *
 import numpy as np
 from scipy.signal import butter, cheby2, sosfilt, sosfilt_zi, sosfreqz
@@ -51,10 +53,28 @@ def SV_to_array(seqView):
     :param seqView: sequence view to read from (channel 0 only).
     :return: numpy.ndarray -- 1-D array of length `seqView.GetSize()`.
     """
-    y = np.zeros(seqView.GetSize())
-    for i in range(seqView.GetSize()):
-        y[i] = seqView.GetY(0, i)
-    return y
+    return seqView.to_array(0)
+
+
+@lru_cache(maxsize=_BP["response_cache"])
+def _section_response(sections, sampling, power, freq):
+    """The gain of second-order sections, dB, kept for the filters built again
+    with the same design.
+
+    :type sections: tuple[tuple[float]]
+    :param sections: the sections, one per row.
+    :type sampling: float
+    :param sampling: sampling frequency, Hz.
+    :type power: float
+    :param power: 2 for the response ``|H|^2``, 1 for ``|H|``.
+    :type freq: tuple[float]
+    :param freq: frequencies, Hz.
+    :return: numpy.ndarray -- the gain, dB, read-only.
+    """
+    _, response = sosfreqz(np.array(sections), worN=np.array(freq), fs=sampling)
+    gain = DB_AMPLITUDE * np.log10(np.abs(response) ** power + 1e-300)
+    gain.setflags(write=False)
+    return gain
 
 
 def settling_length(sos, sampling, floor=_BP["settling_floor"], limit_s=_BP["settling_limit_s"]):
@@ -413,10 +433,9 @@ class BandPassDownSampling(object):
         :param freq: frequencies, Hz.
         :return: numpy.ndarray -- the gain, dB.
         """
-        _, response = sosfreqz(self.sos, worN=np.atleast_1d(np.asarray(freq, dtype=float)),
-                               fs=self.sampling)
         power = 2.0 if self.phase == "zero" else 1.0
-        return DB_AMPLITUDE * np.log10(np.abs(response) ** power + 1e-300)
+        return _section_response(tuple(map(tuple, np.asarray(self.sos, dtype=float).tolist())), self.sampling, power,
+                                 tuple(np.atleast_1d(np.asarray(freq, dtype=float)).tolist())).copy()
 
     @property
     def alias_frequency(self):

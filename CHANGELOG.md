@@ -11,6 +11,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `wdf.analysis.flow`: the posterior of named parameters given the whitened data of a network, by a conditional normalizing flow (`PosteriorFlow`, `train_flow`, `draw_examples`; `[flow]`, `[flow.training]`; the `flow` extra).
 - `wdf.analysis.whitening_response`: the response of a run's conditioning and whitening, measured once and applied to a waveform (`measure_response`, `WhiteningResponse`; `[whitening_response]`).
 - `wdf.analysis.projection`: whitened data projected on two quadratures, and the coherent quantities of two series.
+- `wdf.processes.frame_stream`: a stretch of a channel decoded once (`DecodedStrain`) and served in blocks with the interface of `FrameIChannel` (`FrameStream`). `DecodeSegment` (`[worker]`, false by default) and the argument `strain` of `segmentProcess` read the segment's strain from the frames once; the triggers are the same.
 - `wdf.mock`: `coa_phase` and `taper_s` of `cbc_polarisations`, `average` of `measured_psd`, `tapered_start`, `cut_start`, `arrival_index` and `inspiral_frequency`.
 
 ### Changed
@@ -19,6 +20,10 @@ Versions follow [semantic versioning](https://semver.org).
 - `GlitchCensusLow`, `RidgeLowFrequency` and `HrssLowFrequency` default to `LowFrequencyCut`, `CompletionLowFrequency` to 0 (no floor), in place of `MinFrequency`; the default of `HrssLowFrequency` is named `"LowFrequencyCut"`. The shipped configurations set them to the values they had.
 - Messages, comments and documentation describe the methods, not one search.
 - `local_cosine` and `inverse_local_cosine` fold the segment edges on the segments: the same values to the bit, about 1.5x faster.
+- The samples pass between p4TSA and NumPy in one call per block (`SeqView_double_t.from_array`, `to_array`): the same values.
+- `BandPassDownSampling.response_db` computes the response of a design once (`response_cache`, `[bandpass]`).
+- `gwosc_frame_reader` reads with p4TSA's `FrameIChannel` in place of gwpy (`frame_stream.read_frames`): the same values.
+- `wdf.mock`: `read_strain` and `read_ffl` read with p4TSA's `FrameIChannel` in place of gwpy: the same values. `worker_read_check` compares the reads through the frame index with those of each file.
 
 ### Removed
 

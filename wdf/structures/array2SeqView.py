@@ -69,6 +69,13 @@ class array2SeqView(object):
 
         :return: Sequence View data
         """
+        samples = np.asarray(array, dtype=np.float64)
+        if samples.shape == (self.SV.GetSize(),) and self.SV.GetChannels() == 1:
+            scale = self.SV.GetScale()
+            self.SV.assign(SV.from_array(start, self.SV.GetSampling(), samples))
+            self.SV.SetScale(scale)
+            return self.SV
+
         self.SV.SetStart(start)
 
         # The view is `SeqView<double>` and keeps every sample in double
@@ -82,7 +89,7 @@ class array2SeqView(object):
         # converting each sample on its own builds a NumPy scalar per point,
         # which for a block of coefficients costs more than the transform it
         # feeds.
-        values = np.asarray(array, dtype=np.float64).tolist()
+        values = samples.tolist()
         fill_point = self.SV.FillPoint
         for i, value in enumerate(values):
             fill_point(0, i, value)

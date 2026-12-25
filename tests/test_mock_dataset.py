@@ -200,19 +200,17 @@ def test_network_snr_is_the_quadrature_sum_over_detectors(tmp_path):
 
 
 def test_foreground_differs_from_background_only_where_injected(tmp_path):
-    from gwpy.timeseries import TimeSeries
+    from wdf.mock.validation import read_ffl
 
     outdir = str(tmp_path)
     table = generate_dataset(outdir, duration=1200.0, start_gps=1400000000.0,
                              n_cbc=2, n_glitch=4, seed=8, edge_pad=100.0)
 
     def read(kind):
-        directory = os.path.join(outdir, f"H1-MOCK-{kind}")
-        frames = sorted(os.path.join(directory, f) for f in os.listdir(directory))
-        return TimeSeries.read(frames, channel="H1:MOCK-STRAIN")
+        return read_ffl(os.path.join(outdir, f"H1-MOCK-{kind}.ffl"), "H1:MOCK-STRAIN")[0]
 
     fg, bg = read("FOREGROUND"), read("BACKGROUND")
-    diff = np.asarray(fg) - np.asarray(bg)
+    diff = fg - bg
     assert np.abs(diff).max() > 0
     assert (np.abs(diff) > 0).mean() < 0.5
 

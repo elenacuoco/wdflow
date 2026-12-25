@@ -74,7 +74,7 @@ def inverse_transform(coefficients, wave):
     view = view.Fill(0.0, coefficients.copy())
     basis_transform(n, wave).Inverse(view)
 
-    return np.array([view.GetY(0, i) for i in range(n)])
+    return view.to_array(0)
 
 
 OVERLAP_POLICIES = ("overlap_add", "central_window")

@@ -33,6 +33,7 @@ from wdf.processes.BandPassDownSampling import (BandPassDownSampling,
                                                 read_conditioned)
 from wdf.config.Parameters import (Parameters, check_bases, check_removed_keys, low_frequency_cut, threshold_rule,
                                    window_schedule)
+from wdf.processes.frame_stream import DecodedStrain, FrameStream
 from wdf.processes.wdf import wdf
 from wdf.analysis.io import parameters_file_name
 from wdf.processes.Whitening import CausalWhitening, Whitening
@@ -122,12 +123,25 @@ class wdfUnitDSWorker(object):
         self.learn = parameters.learn
         self.par.resampling=parameters.sampling/parameters.ResamplingFactor
         self.par.len=parameters.len
+        self._strain = None
            
     def _truncation_s(self):
         """`ZeroPhaseDuration`, s: the run's, else `[whitening.zero_phase]
         truncation_s` of the defaults file."""
         duration = parameter(self.par, "ZeroPhaseDuration", "worker")
         return float(DEFAULT_TRUNCATION_S if duration is None else duration)
+
+    def _stream(self, length, start):
+        """The channel read in blocks of `length` seconds from `start`.
+
+        :type length: float
+        :param length: seconds of a block.
+        :type start: float
+        :param start: GPS time of the first block.
+        :return: FrameStream -- on the segment's decoded strain, where there
+            is one.
+        """
+        return FrameStream(self.par.file, self.par.channel, length, start, self._strain)
 
     def _learn_stretch(self, gpsStart, gpsEnd):
         """The conditioned stretch a noise model is fitted on.
@@ -173,7 +187,7 @@ class wdfUnitDSWorker(object):
         self.par.ARFitContext = context
 
         first, length = gpsE - context, self.learn + 2.0 * context
-        stream = FrameIChannel(self.par.file, self.par.channel, length, first)
+        stream = self._stream(length, first)
         raw = SV()
         if not stream.GetData(raw):
             raise ValueError(f"missing frame data in the {length} s from GPS {first} asked for the fit stretch")
@@ -330,7 +344,7 @@ class wdfUnitDSWorker(object):
                              "False")
         if model == "spectrum":
             learn = self._learn_stretch(gpsStart, gpsEnd)
-            samples = np.array([learn.GetY(0, i) for i in range(learn.GetSize())])
+            samples = learn.to_array(0)
             del learn
             if zero_phase == "magnitude":
                 whitening = MagnitudeWhitening.from_spectrum(
@@ -483,7 +497,7 @@ class wdfUnitDSWorker(object):
                 setattr(sp, key, value)
             sp.dump(sp.dir + parameters_file_name(sp))
 
-    def segmentProcess(self, segment, wavThresh=None):
+    def segmentProcess(self, segment, wavThresh=None, strain=None):
         """Runs the full offline WDF pipeline over one contiguous GPS segment:
         estimate (or load cached) AR-whitening parameters from a `learn`-second
         warm-up read, then stream the rest of the segment through
@@ -501,6 +515,10 @@ class wdfUnitDSWorker(object):
             the universal threshold, survives as a block; `dohonojohnston` is that universal
             threshold on each coefficient alone. The rule is recorded beside the triggers
             as `waveletThreshold`.
+        :type strain: wdf.processes.frame_stream.DecodedStrain
+        :param strain: the segment's strain, already read from the frames of
+            `Parameters.file`; None (the default) reads it here: whole and once with
+            `Parameters.DecodeSegment`, block by block without. The triggers are the same.
         :return: None -- triggers are written to disk (Parquet, or CSV for older runs),
             not returned; a `ProcessEnded.check` marker file in the segment's output
             directory means a prior run already completed it and this call is a no-op.
@@ -555,6 +573,9 @@ class wdfUnitDSWorker(object):
         if not os.path.exists(dir_chunk):
             os.makedirs(dir_chunk)
         if not os.path.isfile(dir_chunk + "ProcessEnded.check"):
+            if strain is None and bool(parameter(self.par, "DecodeSegment", "worker")):
+                strain = DecodedStrain.read(self.par.file, self.par.channel, gpsStart, gpsEnd)
+            self._strain = strain
             whitening, ds = self._conditioning(gpsStart, gpsEnd, dir_chunk, ID)
             self._prepare_segment(gpsStart, gpsEnd, whitening, dir_chunk)
             data = SV()
@@ -562,7 +583,7 @@ class wdfUnitDSWorker(object):
             dataw = SV()
             for i in range(_W["frame_retries"]):
                 try:
-                    streaming = FrameIChannel(self.par.file, self.par.channel, 1.0, gpsStart)
+                    streaming = self._stream(1.0, gpsStart)
                     streaming.GetData(data)
                     break  # If no exceptions are thrown, exit the while loop
                 except:
@@ -570,7 +591,7 @@ class wdfUnitDSWorker(object):
                     logging.warning("No frame, moving to the next one. New gpsStart is %s", gpsStart)
                 continue  # If an exception is thrown, continue with the next iteration of the while loop
             ###---preheating---###
-            streaming = FrameIChannel(self.par.file, self.par.channel, 1.0, gpsStart)
+            streaming = self._stream(1.0, gpsStart)
             # reading data, downsampling and whitening
             for i in range(self.par.preWhite):
                 data_ds = self._read_block(streaming, data, ds)
@@ -723,6 +744,7 @@ class wdfUnitDSWorker(object):
                 self._on_whitened(dataw)
                 searched = dataw.GetStart() + dataw.GetSize() * dataw.GetSampling()
 
+            self._strain = None
             self._finish_segment(dir_chunk)
             for savetrigger in writers:
                 savetrigger.close()
