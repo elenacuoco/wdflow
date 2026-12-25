@@ -55,22 +55,28 @@ def read_ffl(ffl, channel, start=None, end=None):
     :type end: float | None
     :param end: GPS time to stop at; the index's last when None.
     :return: tuple -- ``(samples, sample_rate, t0)``.
+    :raises ValueError: when the frames do not hold all of the stretch.
     """
-    from gwpy.timeseries import TimeSeries
+    from wdf.processes.frame_stream import read_frames
 
     with open(ffl, encoding="utf-8") as handle:
         entries = [line.split() for line in handle if line.strip()]
-    paths = []
+    pieces = []
     for path, gps, length, *_ in entries:
         gps, length = float(gps), float(length)
         if start is not None and gps + length <= start:
             continue
         if end is not None and gps >= end:
             continue
-        paths.append(path)
-    series = TimeSeries.read(paths, channel, start=start, end=end)
-    return (np.asarray(series.value, dtype=float),
-            float(series.sample_rate.value), float(series.t0.value))
+        pieces.append((path, gps, gps + length))
+    if not pieces:
+        raise ValueError(f"{ffl} lists no frame between {start} and {end}")
+    first = min(p[1] for p in pieces) if start is None else float(start)
+    last = max(p[2] for p in pieces) if end is None else float(end)
+    series = read_frames(pieces, channel, first, last)
+    if series is None or not series.complete:
+        raise ValueError(f"the frames of {ffl} do not hold all of {channel} over [{first}, {last})")
+    return series.samples, 1.0 / series.step, series.start
 
 
 def spectrum_check(samples, sample_rate, resolution=_V["spectrum_resolution"],

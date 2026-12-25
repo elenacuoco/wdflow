@@ -129,9 +129,11 @@ def worker_read_check(outdir, detectors, channel_suffix="MOCK-STRAIN",
     """Read the frames through the worker's own reader and compare.
 
     The worker reads a stream with ``py4tsa``'s ``FrameIChannel`` from an FFL,
-    which is not the reader the other checks use. A block of one second is
-    read with it at each of `times`, in every detector and both kinds, and
-    compared sample by sample with the same second read by gwpy.
+    where the other checks open each frame file by itself. A block of one
+    second is read with it at each of `times`, in every detector and both
+    kinds, and compared sample by sample with the same second of the files:
+    the index and the joins of the frames are checked. Both decode the frames
+    with FrameL.
 
     :type outdir: str
     :param outdir: where the set is.
@@ -168,7 +170,7 @@ def worker_read_check(outdir, detectors, channel_suffix="MOCK-STRAIN",
                 if worker.size != reference.size:
                     raise RuntimeError(
                         f"{ffl} at {gps}: the worker read {worker.size} "
-                        f"samples, gwpy {reference.size}")
+                        f"samples, the files hold {reference.size}")
                 worst = max(worst, float(np.abs(worker - reference).max()))
     return worst
 

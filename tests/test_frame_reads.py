@@ -9,6 +9,8 @@ pytest.importorskip("py4tsa")
 
 from conftest import GPS0, NOISE_GWF, TEST_PARAMS
 
+from wdf.mock.real_data import read_strain
+from wdf.mock.validation import read_ffl
 from wdf.processes.frame_stream import DecodedStrain, read_frames
 from wdf.processes.noise_model import gwosc_frame_reader
 
@@ -53,3 +55,28 @@ def test_the_gwosc_reader(tmp_path):
     shutil.copy(NOISE_GWF, folder / f"X-TEST-{int(GPS0) + 40}-4000.gwf")  # a name that promises more than the file
     with pytest.raises(ValueError, match="does not hold"):
         read(CHANNEL, GPS0 + 30, GPS0 + 1000)
+
+
+def test_the_strain_of_a_list_of_files():
+    start = GPS0 + 3.0
+    for frames in (NOISE_GWF, [NOISE_GWF]):
+        strain, rate = read_strain({"X1": frames}, {"X1": CHANNEL}, start, 12.0)
+        assert np.array_equal(strain["X1"], samples(start, start + 12.0)) and strain["X1"].size == 12 * rate
+    with pytest.raises(ValueError, match="do not hold"):
+        read_strain({"X1": NOISE_GWF}, {"X1": CHANNEL}, GPS0 - 8.0, 12.0)  # the file starts 5 s before GPS0
+
+
+def test_the_stretch_of_an_index(tmp_path):
+    index = str(tmp_path / "frames.ffl")
+    other = str(tmp_path / "other.gwf")
+    shutil.copy(NOISE_GWF, other)
+    with open(index, "w", encoding="utf-8") as handle:
+        handle.write(f"{NOISE_GWF} {GPS0:.9f} 20.0 0 0\n{os.path.abspath(other)} {GPS0 + 20.0:.9f} 20.0 0 0\n")
+    values, rate, start = read_ffl(index, CHANNEL)
+    assert start == GPS0 and np.array_equal(values, samples(GPS0, GPS0 + 40.0)) and values.size == 40 * rate
+    values, _, start = read_ffl(index, CHANNEL, GPS0 + 15.5, GPS0 + 25.0)
+    assert start == GPS0 + 15.5 and np.array_equal(values, samples(GPS0 + 15.5, GPS0 + 25.0))
+    with pytest.raises(ValueError, match="lists no frame"):
+        read_ffl(index, CHANNEL, GPS0 + 60.0, GPS0 + 70.0)
+    with pytest.raises(ValueError, match="do not hold"):
+        read_ffl(index, CHANNEL, GPS0 + 30.0, GPS0 + 50.0)

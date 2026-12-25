@@ -23,6 +23,7 @@ Versions follow [semantic versioning](https://semver.org).
 - The samples pass between p4TSA and NumPy in one call per block (`SeqView_double_t.from_array`, `to_array`): the same values.
 - `BandPassDownSampling.response_db` computes the response of a design once (`response_cache`, `[bandpass]`).
 - `gwosc_frame_reader` reads with p4TSA's `FrameIChannel` in place of gwpy (`frame_stream.read_frames`): the same values.
+- `wdf.mock`: `read_strain` and `read_ffl` read with p4TSA's `FrameIChannel` in place of gwpy: the same values. `worker_read_check` compares the reads through the frame index with those of each file.
 
 ### Removed
 
