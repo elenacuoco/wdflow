@@ -269,7 +269,7 @@ def load_config(path, ifo=None, **overrides):
 
 
 #: Stage 2 of the network workflow (`Reconstruction`): "wavegram", the
-#: paper's detector graph and event wavegrams (`wdf.analysis.detector_graph`);
+#: detector graph and its event wavegrams (`wdf.analysis.detector_graph`);
 #: "track", tracks seeded by the triggers through the full cell map and the
 #: waveform along them (`wdf.analysis.track_reconstruction`).
 RECONSTRUCTIONS = ("wavegram", "track")

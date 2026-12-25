@@ -520,10 +520,8 @@ class wdfUnitDSWorker(object):
         the passband only, and the search reads the noise scale of each
         window as the median absolute coefficient over every level
         (`WaveletThreshold`, p4TSA), which is right on a stream white to
-        Nyquist only. On the pure-noise fixture, whose passband is 36-537 Hz
-        at 4096 Hz, three quarters of the coefficients are empty, the scale
-        read is 13 times low, and the search returns twice the triggers at
-        fifteen times the energy.
+        Nyquist only: where the passband is a small part of the band, most of
+        the coefficients are empty and the scale read is too low.
         The whitening is the filter `Parameters.ZeroPhaseFilter` names
         (`ZERO_PHASE_FILTERS`, default `DEFAULT_ZERO_PHASE_FILTER`): the square
         root run both ways at order `Parameters.SqrtWhiteningOrder`, the
@@ -590,7 +588,7 @@ class wdfUnitDSWorker(object):
             # future a sample depends on is always read rather than assumed.
             # Set parameters.WhiteningExtraSize explicitly to override; the
             # filter refuses a positive value below its latency. 0 makes the
-            # lookahead scale with par.len instead (legacy behavior).
+            # lookahead scale with par.len instead.
             extra_size = getattr(self.par, "WhiteningExtraSize", _W["WhiteningExtraSize"])
             if extra_size is None:
                 extra_size = max(_W["WhiteningExtraSeconds"] * self.par.resampling,

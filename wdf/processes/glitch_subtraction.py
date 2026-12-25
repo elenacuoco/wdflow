@@ -9,7 +9,7 @@ whitened images from the whitened stream: nothing is zeroed, so no gate edge
 is spread by the whitening, and the data around and under the glitch -- a
 chirp included -- is kept.
 
-The algorithm (greedy matching pursuit, "M4"):
+The algorithm (greedy matching pursuit):
 
 1. The bank. Each atom is a complex sine-Gaussian
 
@@ -43,13 +43,12 @@ atoms' tails.
 Where to fit (`glitch_seeds`). The census reads the whitened stream: its level
 is the largest ratio of the stream to its robust standard deviation, broadband
 and in each octave from `GlitchCensusLow` (the search's `MinFrequency`) up
-(`wdf.processes.gating.transients`). A transient whose peak reaches the
-trigger (`GlitchTrigger`, the gate's threshold) seeds a fit. Its
+(`wdf.processes.census.transients`). A transient whose peak reaches the
+trigger (`GlitchTrigger`) seeds a fit. Its
 **extent** is taken from the broadband stream and the octaves from
 `GlitchExtentLow` (by default `extent_low_factor` times the census's lowest frequency)
-only: the 16-32 Hz octave carries the
-whitening's own memory (2.7 s with the 16 s truncated filter) and would size
-the fit by the filter rather than the glitch. The seed is the time of the
+only: the lowest octaves carry the whitening filter's own memory and would
+size the fit by the filter rather than the glitch. The seed is the time of the
 largest of those levels, and atoms may be centred within
 ``extent / 2 + GlitchSeedPad`` of it.
 
@@ -81,7 +80,7 @@ from wdf.config.defaults import defaults
 from wdf.processes.census import (DEFAULT_OCTAVE_FILTER_ORDER, band_stream, octave_bands,
                                   robust_sigma, transients)
 
-#: The defaults of the M4 stage: table ``[glitch_subtraction]`` of
+#: The defaults of the glitch subtraction: table ``[glitch_subtraction]`` of
 #: wdf/config/defaults.toml. The names below are their aliases.
 _GS = defaults("glitch_subtraction")
 
@@ -147,7 +146,7 @@ def bank_frequencies(rate, low, top_fraction=DEFAULT_TOP_FRACTION,
 
 @dataclass
 class M4Settings:
-    """Every choice of the M4 stage, defaults relative to the rate.
+    """Every choice of the glitch subtraction, defaults relative to the rate.
 
     :param qs: quality factors of the bank.
     :param low: bottom of the bank, Hz (the run's `LowFrequencyCut`).
@@ -484,9 +483,8 @@ def glitch_seeds(whitened, start, rate, trigger, low, extent_low, flag, merge_s,
     """Where to fit: the census's transients that reach `trigger`.
 
     A transient's **extent** is read from the broadband stream and the octaves
-    from `extent_low` only: the lowest octaves carry the whitening's own memory
-    (2.7 s in 16-32 Hz with the 16 s truncated filter) and would size the fit
-    by the filter rather than the glitch (the census fix of a1bff75).
+    from `extent_low` only: the lowest octaves carry the whitening filter's own
+    memory and would size the fit by the filter rather than the glitch.
 
     :type whitened: numpy.ndarray
     :param whitened: the whitened stream (unit variance in noise).

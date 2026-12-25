@@ -1,8 +1,8 @@
-"""Optional screens of the paper path's candidate pairs: the lag of the two
+"""Optional screens of the wavegram path's candidate pairs: the lag of the two
 reconstructions against the light travel time, and the network's glitch
 decision.
 
-`ScreenedFinder` wraps the paper path's finder
+`ScreenedFinder` wraps the wavegram path's finder
 (`WavegramCoincidenceFinder`). For every pair it returns, zero lag or time
 slide alike, it measures:
 
@@ -35,10 +35,8 @@ pair's admission tolerance of the classical coincidence,
 `CoincidenceConfig.timing_tolerance` with the two events' timing spreads
 (`tSpread`): the pair's light travel time plus `timing_sigma` times the
 quadrature sum of the spreads, each at least `timing_jitter_s`, capped at
-`maximum_tolerance` (`maximum_tolerance_travel_times` light travel times).
-With the default configuration and no spread this is 10.0 + 14.8 = 24.9 ms
-for H1-L1 (cap 25.0 ms), 42.1 ms for H1-V1 and 41.3 ms for L1-V1; long
-spreads reach the cap, 25.0, 68.2 and 66.1 ms. Without a
+`maximum_tolerance` (`maximum_tolerance_travel_times` light travel times);
+long spreads reach the cap. Without a
 `tSpread` column every event takes the jitter floor (logged).
 "travel_plus_tolerance" is the pair's light travel time plus
 `NetworkLagTolerance`. The window used is reported per pair
@@ -302,7 +300,7 @@ def lag_factor(lag, window, scale):
 
 
 class ScreenedFinder:
-    """A paper-path finder whose pairs are screened by their reconstructions'
+    """A wavegram-path finder whose pairs are screened by their reconstructions'
     lag.
 
     It satisfies the interface `TimeSlideFAR` expects (`find`, and the

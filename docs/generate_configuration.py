@@ -166,7 +166,7 @@ def generate():
         "detector given as `H1/L1/V1`; -- is a key the file does not set.",
         "",
         "| Key | Default | Unit | online | online zero-phase | online zero-phase track | offline "
-        "| offline C20 | offline events | Meaning |",
+        "| offline 20 Hz | offline events | Meaning |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for key in keys:

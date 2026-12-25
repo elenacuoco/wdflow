@@ -1,7 +1,6 @@
 """Self-contained per-run HTML report (glitchgram, winning-wavelet-basis
 distribution, top-N loudest events, time-frequency plot of the loudest
-survivor, one section per detector),
-in the spirit of coherent WaveBurst's own per-run HTML report pages: a single
+survivor, one section per detector): a single
 file, no external assets (all plots embedded as base64 PNGs), safe to open
 offline or attach anywhere. Meant to be called once at the end of a
 notebook/script's run, alongside its own analysis, not as a replacement for

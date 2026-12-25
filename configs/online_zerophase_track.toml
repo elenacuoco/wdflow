@@ -16,7 +16,7 @@
 SearchName = "online_zerophase_track" # name in every output file, so that two searches never overwrite each other
 run = "online_zerophase_track"  # output subfolder under outdir
 outdir = "./wdf_output/"        # output root; override per run
-ResamplingFactor = 2            # decimation factor: 4096 Hz GWOSC strain -> 2048 Hz (use 8 for 16384 Hz)
+ResamplingFactor = 2            # decimation factor: 4096 Hz -> 2048 Hz (use 8 for 16384 Hz)
 len = 1.0                       # read block, s: the latency granularity; the zero-phase band-pass costs ceil(padlen / block) blocks
 preWhite = 4                    # warm-up whitened and discarded before the search starts: online preWhite blocks of len (AnalysisStart = first model + preWhite * len), offline preWhite s
 
@@ -45,7 +45,7 @@ ARFitLevelRatio = 4.0           # largest octave power over white (and smallest,
 ARFitOwnLevelCheck = false      # also require each octave's power through the stretch's own new model within ARFitOwnLevelRatio of white (first fit, refits, sub-stretches)
 ARFitOwnLevelRatio = 4.0        # largest octave power over white (and smallest, 1 / it) through the new model; default ARFitLevelRatio
 ARModelsFrom = ""               # path of another run's ARModels-<ifo>-Search<name>.h5: apply its noise models at its switch times, no fit of its own (e.g. an injection run reusing its background run); "" = fit as above
-GlitchAtomsFrom = ""            # path of an offline run's GlitchAtoms-Search<name>.csv (M4, same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted
+GlitchAtomsFrom = ""            # path of an offline run's GlitchAtoms-Search<name>.csv (same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted
 ARWarmup = 3000                 # unused by the zero-phase whitening (its past is the conditioned stream); kept at least ARorder
 
 # ---- the WDF search (no glitch subtraction, no gating: glitches are labelled, not removed)
@@ -83,7 +83,7 @@ RidgeBackgroundUpdate = 8.0     # background update period, s
 RidgeBackgroundMinimum = 64.0   # past background needed before a slot is scored, s
 RidgeBackgroundClip = 5.0       # background sigma clipping, standard deviations
 RidgeBackgroundIterations = 3   # clipping iterations
-RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27), ridge v2
+RidgeLambda = 0.502             # penalty per octave beyond the allowance: 1 / (2.262 - 0.27)
 RidgeAllowance = 0.27           # free move per slot, octaves (fastest inspiral sweep, IMRPhenomD Mc 1-30)
 RidgeDrift = "calibrate"        # per-cell drift b: calibrated once on the past background
 RidgeXDrop = "calibrate"        # episode X-drop: calibrated with b

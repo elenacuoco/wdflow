@@ -1,4 +1,4 @@
-"""The paper path's optional screens: the lag of the two reconstructions."""
+"""The wavegram path's optional screens: the lag of the two reconstructions."""
 import os
 import sys
 

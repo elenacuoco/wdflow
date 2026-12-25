@@ -27,12 +27,12 @@ Default is the value of every table of the defaults file holding the key
 shipped configurations' comment. The six columns that follow are the shipped configurations, a value set per
 detector given as `H1/L1/V1`; -- is a key the file does not set.
 
-| Key | Default | Unit | online | online zero-phase | online zero-phase track | offline | offline C20 | offline events | Meaning |
+| Key | Default | Unit | online | online zero-phase | online zero-phase track | offline | offline 20 Hz | offline events | Meaning |
 |---|---|---|---|---|---|---|---|---|---|
 | `SearchName` | `"online"` (`[worker.online.causal]`)<br>`"online_zerophase"` (`[worker.online.zerophase]`)<br>`"AllSky"` (`[alerts]`) | name | `"online"` | `"online_zerophase"` | `"online_zerophase_track"` | `"offline"` | `"offline_c20"` | `"offline_events"` | name in every output file, so that two searches never overwrite each other |
 | `run` | required |  | `"online"` | `"online_zerophase"` | `"online_zerophase_track"` | `"offline"` | `"offline_c20"` | `"offline_events"` | output subfolder under outdir |
 | `outdir` | required |  | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | `"./wdf_output/"` | output root; override per run |
-| `ResamplingFactor` | `1` | - | `2` | `2` | `2` | `2` | `2` | `2` | decimation factor: 4096 Hz GWOSC strain -> 2048 Hz (use 8 for 16384 Hz) |
+| `ResamplingFactor` | `1` | - | `2` | `2` | `2` | `2` | `2` | `2` | decimation factor: 4096 Hz -> 2048 Hz (use 8 for 16384 Hz) |
 | `len` | required |  | `1.0` | `1.0` | `1.0` | `120.0` | `120.0` | `1.0` | read block, s: the latency granularity of every output |
 | `preWhite` | required |  | `4` | `4` | `4` | `4` | `4` | `4` | warm-up whitened and discarded before the search starts: online preWhite blocks of len (AnalysisStart = first model + preWhite * len), offline preWhite s |
 | `BandPassFilter` | `"cheby2"` | name | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | `"butterworth"` | high-pass and low-pass Butterworth cascade, no zeros inside the band |
@@ -53,7 +53,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `ARFitOwnLevelCheck` | `false` | bool | `false` | `false` | `false` | -- | -- | -- | also require each octave's power through the stretch's own new model within ARFitOwnLevelRatio of white (first fit, refits, sub-stretches) |
 | `ARFitOwnLevelRatio` | unset | - | `4.0` | `4.0` | `4.0` | -- | -- | -- | largest octave power over white (and smallest, 1 / it) through the new model; default ARFitLevelRatio |
 | `ARModelsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of another run's ARModels-<ifo>-Search<name>.h5: apply its noise models at its switch times, no fit of its own (e.g. an injection run reusing its background run); "" = fit as above |
-| `GlitchAtomsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of an offline run's GlitchAtoms-Search<name>.csv (M4, same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted |
+| `GlitchAtomsFrom` | `""` | path | `""` | `""` | `""` | -- | -- | -- | path of an offline run's GlitchAtoms-Search<name>.csv (same rate): its atoms are subtracted from the conditioned samples before the fits, the whitening and the search; offline information, so the run is not online (OnlineRun false in parametersUsed); "" = nothing subtracted |
 | `ARWarmup` | unset | samples | 3000/3000/16000 | 3000/3000/16000 | 3000/3000/16000 | -- | -- | -- | samples of past the new filter runs over before it whitens (at least ARorder) |
 | `window` | required |  | `1024` | `1024` | `1024` | `1024` | `1024` | `512` | analysis window, samples (0.5 s at 2048 Hz) |
 | `overlap` | required |  | `256` | `256` | `256` | `256` | `256` | `128` | overlap of consecutive windows, samples |
@@ -85,7 +85,7 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `RidgeBackgroundMinimum` | `64.0` | s | `64.0` | `64.0` | `64.0` | `64.0` | `64.0` | -- | past background needed before a slot is scored, s |
 | `RidgeBackgroundClip` | `5.0` | - | `5.0` | `5.0` | `5.0` | `5.0` | `5.0` | -- | background sigma clipping, standard deviations |
 | `RidgeBackgroundIterations` | `3` | count | `3` | `3` | `3` | `3` | `3` | -- | clipping iterations |
-| `RidgeLambda` | unset | 1/octave | `0.502` | `0.502` | `0.502` | `0.502` | `0.502` | -- | penalty per octave beyond the allowance: 1 / (2.262 - 0.27), ridge v2 |
+| `RidgeLambda` | unset | 1/octave | `0.502` | `0.502` | `0.502` | `0.502` | `0.502` | -- | penalty per octave beyond the allowance: 1 / (2.262 - 0.27) |
 | `RidgeAllowance` | `0.27` | octaves | `0.27` | `0.27` | `0.27` | `0.27` | `0.27` | -- | free move per slot, octaves (fastest inspiral sweep, IMRPhenomD Mc 1-30) |
 | `RidgeDrift` | unset | - | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | -- | per-cell drift b: calibrated once on the past background |
 | `RidgeXDrop` | unset | - | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | `"calibrate"` | -- | episode X-drop: calibrated with b |
@@ -163,11 +163,11 @@ detector given as `H1/L1/V1`; -- is a key the file does not set.
 | `GlitchStopSNR` | `6.0` | - | -- | -- | -- | `6.0` | `6.0` | -- | the pursuit stops when the best atom is below this whitened SNR |
 | `GlitchMaxAtoms` | `100` | count | -- | -- | -- | `100` | `100` | `300` | ... or after this many atoms per seed |
 | `GlitchOctaveOrder` | `8` | count | -- | -- | -- | `8` | `8` | -- | Butterworth order of the census's octave filters |
-| `GlitchCleanFitStretch` | `true` | bool | -- | -- | -- | `true` | `true` | -- | the AR fit stretch is cleaned by M4 and refitted when it holds a transient |
+| `GlitchCleanFitStretch` | `true` | bool | -- | -- | -- | `true` | `true` | -- | the AR fit stretch is cleaned by the glitch subtraction and refitted when it holds a transient |
 | `GlitchProtectCoincident` | `true` | bool | -- | -- | -- | `true` | `true` | -- | a seed in two or more detectors within light travel + jitter is NOT subtracted |
 | `GlitchCoincidenceJitter` | `0.01` | s | -- | -- | -- | `0.01` | `0.01` | -- | added to the light travel time, s |
 | `RidgeWaveforms` | `10` | count | -- | -- | -- | `10` | `10` | -- | candidates whose waveform energy is computed |
-| `sampling` | required |  | -- | -- | -- | -- | `4096` | `4096` | input sampling rate, Hz (GWOSC strain; override with ResamplingFactor for another rate) |
+| `sampling` | required |  | -- | -- | -- | -- | `4096` | `4096` | input sampling rate, Hz (override with ResamplingFactor for another rate) |
 | `NoiseModel` | `"worker"` | name | -- | -- | -- | -- | -- | `"quiet"` | first rule: the latest clean learn s before the stretch (every DQ bit good, no hardware injection, no transient second) |
 | `NoiseModelFallback` | `["piecewise", "spectral"]` | name | -- | -- | -- | -- | -- | `["piecewise", "spectral"]` | then the AR on the stretch's own pieces of learn s, then the frequency-domain rule; none passes: the detector is "failed" and left out of the network events |
 | `NoiseLookback` | `21600.0` | s | -- | -- | -- | -- | -- | `21600.0` | how far back the clean stretch may be, s (6 h) |
@@ -232,10 +232,10 @@ default of a library argument or setting of the module the table is named after.
 | Key | Default | Unit | Meaning |
 |---|---|---|---|
 | `BandPassPhase` | `"zero"` | name | band-pass phase of the offline worker (only zero is accepted) |
-| `GlitchSubtraction` | `false` | bool | M4 sine-Gaussian glitch subtraction before the whitening |
+| `GlitchSubtraction` | `false` | bool | sine-Gaussian glitch subtraction before the whitening |
 | `Ridge` | `false` | bool | ridge over the segment's whitened stream |
-| `GlitchCleanFitStretch` | `true` | bool | with M4, clean the noise-model fit stretch of census transients and fit again |
-| `GlitchRejectFitStretch` | `false` | bool | with M4, refuse a fit stretch that still holds transients after cleaning |
+| `GlitchCleanFitStretch` | `true` | bool | with glitch subtraction, clean the noise-model fit stretch of census transients and fit again |
+| `GlitchRejectFitStretch` | `false` | bool | with glitch subtraction, refuse a fit stretch that still holds transients after cleaning |
 | `RidgeWaveforms` | `10` | count | highest-ranked ridge candidates whose integrated energy is computed |
 | `slot_grid_tolerance` | `1e-06` | - | largest fractional slot offset accepted when aligning the detectors' cell maps (numerical setting) |
 

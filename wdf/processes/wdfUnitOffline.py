@@ -1,4 +1,4 @@
-"""The offline search: zero-phase conditioning, optional M4, and the segment's ridge.
+"""The offline search: zero-phase conditioning, optional glitch subtraction, and the segment's ridge.
 
 `wdfUnitOffline` is `wdfUnitDSWorker` with the stages an offline analysis can
 afford, each switched and set by the parameters, nothing hard-coded:
@@ -7,7 +7,7 @@ afford, each switched and set by the parameters, nothing hard-coded:
   order from `AliasAttenuationDB` when `BandPassFilter` is "butterworth") and
   whichever whitening `ZeroPhaseFilter` names, "truncated" with
   `ZeroPhaseDuration` in the shipped configuration;
-- **M4 glitch subtraction** (`GlitchSubtraction`,
+- **sine-Gaussian glitch subtraction** (`GlitchSubtraction`,
   `wdf.processes.glitch_subtraction`): a pre-pass reads the segment, takes the
   census of its whitened stream and fits sine-Gaussian atoms to the loud
   transients, which are then subtracted from every conditioned block before
@@ -102,7 +102,7 @@ class wdfUnitOffline(wdfUnitDSWorker):
                                           getattr(self.par, "itf", None))
         return [self._tracker]
 
-    # ------------------------------------------------------------ M4
+    # ------------------------------------------------------------ the glitch subtraction
     def _bank(self, whitening):
         """The sine-Gaussian bank seen through the whitening's taps."""
         taps = getattr(whitening, "taps", None)
@@ -127,7 +127,7 @@ class wdfUnitOffline(wdfUnitDSWorker):
         raise ValueError("GlitchSubtraction needs ZeroPhaseFilter 'truncated' or 'magnitude'")
 
     def _after_fit(self, learn, whiten):
-        """With M4, the fit stretch's census through the model just fitted; a
+        """With glitch subtraction, the fit stretch's census through the model just fitted; a
         stretch holding a seed is cleaned and the model fitted again, once.
         With `GlitchRejectFitStretch` a seed left after that refuses it."""
         if not (self.par.GlitchSubtraction
@@ -161,7 +161,7 @@ class wdfUnitOffline(wdfUnitDSWorker):
         if again.seeds and bool(getattr(self.par, "GlitchRejectFitStretch",
                                         _OFF["GlitchRejectFitStretch"])):
             raise ValueError(f"the fit stretch from {start} still holds {len(again.seeds)} transients "
-                             "after M4; move AREstimationOffset")
+                             "after the glitch subtraction; move AREstimationOffset")
 
     def _conditioned_segment(self, gpsStart, gpsEnd):
         """The segment's conditioned stream, read as the search reads it.
@@ -205,7 +205,7 @@ class wdfUnitOffline(wdfUnitDSWorker):
         return f"{dir_chunk}GlitchCensus{search_suffix(self.par)}.csv"
 
     def _prepare_segment(self, gpsStart, gpsEnd, whitening, dir_chunk):
-        """With M4: the census, the protection of coincident seeds, the fit;
+        """With glitch subtraction: the census, the protection of coincident seeds, the fit;
         with the ridge: the whitened stream's store."""
         import pandas as pd
 
@@ -223,13 +223,13 @@ class wdfUnitOffline(wdfUnitDSWorker):
             gs.protect_coincident({self.par.itf: seeds, **others}, self._settings.jitter_s)
             self.par.GlitchProtection = "on"
             self.par.GlitchProtectionDetectors = sorted(others)
-            logging.info(f"M4 coincidence protection ON with {sorted(others)}: "
+            logging.info(f"glitch coincidence protection ON with {sorted(others)}: "
                          f"{sum(bool(s.get('protected')) for s in seeds)} of {len(seeds)} seeds "
                          "protected")
         elif self._settings.protect_coincident:
             self.par.GlitchProtection = SINGLE_DETECTOR_PROTECTION
             self.par.GlitchProtectionDetectors = []
-            logging.warning("M4 coincidence protection is OFF: single-detector run, no other "
+            logging.warning("glitch coincidence protection is OFF: single-detector run, no other "
                             "detector's census (GlitchCoincidenceSeeds). Every seed is fitted and "
                             "subtracted, a gravitational wave included; run the detectors "
                             "together with offline_network to protect coincident seeds.")
@@ -246,7 +246,7 @@ class wdfUnitOffline(wdfUnitDSWorker):
         self.par.GlitchSeedsProtected = int(sum(bool(s.get("protected")) for s in seeds))
         self.par.GlitchAtoms = len(self._glitches)
         self.par.GlitchFitSpan = [first, first + x.size / rate]
-        logging.info(f"M4: {len(seeds)} seeds ({self.par.GlitchSeedsProtected} protected), "
+        logging.info(f"glitch subtraction: {len(seeds)} seeds ({self.par.GlitchSeedsProtected} protected), "
                      f"{len(self._glitches)} atoms in {time.time() - started:.0f} s")
 
     def _read_block(self, streaming, block, downsampling):
@@ -375,7 +375,7 @@ def _aligned(maps):
 
 
 def offline_network(parameters_by_ifo, segment):
-    """A segment searched in several detectors, M4 protected by coincidence,
+    """A segment searched in several detectors, the glitch subtraction protected by coincidence,
     and the network ridge.
 
     With `GlitchSubtraction` and `GlitchProtectCoincident`, every detector's

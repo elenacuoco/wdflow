@@ -868,7 +868,7 @@ def calibrate_drift(Z, settings, seed=1):
     `xdrop_percentile` of the largest drop of that score within
     `xdrop_slots` slots, at that b. The score followed is set by
     `calibration` (`RidgeCalibration`): ``"greedy"`` (the default), the
-    greedy extension, as ridge v2 fixes b and X; ``"path"``, the best score
+    greedy extension; ``"path"``, the best score
     of the local alignment itself, the dynamic programming of
     `StreamingRidge` with its penalty. The two agree while the penalty is
     symmetric; with `RidgeMaxDown` the greedy walk climbs to the top states,
@@ -1165,8 +1165,8 @@ def offline_ridge(Z, t0, settings, X=None):
 
 
 def box_scores(Z, durations_s, settings, starts_every=_R["box_starts_every"]):
-    """The best local-alignment score in every box of each duration, as ridge
-    v2 standardises them for a false-alarm estimate.
+    """The best local-alignment score in every box of each duration, for a
+    false-alarm estimate.
 
     :type Z: numpy.ndarray
     :param Z: z map.

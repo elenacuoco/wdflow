@@ -22,7 +22,7 @@ tiles in log-frequency across a hole, symmetric in time (a rising and a falling
 sweep are treated alike), and every width is a parameter.
 
 `CompletionMethod = "mp"` instead fits sine-Gaussian atoms
-(`glitch_subtraction.SineGaussianBank`, the M4 dictionary) inside the mask by
+(`glitch_subtraction.SineGaussianBank`, the glitch subtraction's dictionary) inside the mask by
 matching pursuit on the whitened stream, and returns their sum.
 
 The output (`CompletedWaveform`) is the completed whitened waveform on the

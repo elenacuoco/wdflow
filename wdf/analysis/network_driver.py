@@ -10,7 +10,7 @@ The workflow:
 
 Two paths, which do not mix (`wdf.config.Parameters.network_path`):
 
-- **"wavegram"**, the paper path and the default (optionally screened by
+- **"wavegram"**, the default (optionally screened by
   the reconstructions' lag, `NetworkLagCut`, `wdf.analysis.pair_screen`):
   `build_detector_graph`,
   `detector_events` and `event_coefficients` per detector (the assembly map,
@@ -72,7 +72,7 @@ DEFAULT_COMPARISON_BIN = _D["NetworkComparisonBin"]
 SINGLE_DETECTOR_TRAVEL_S = _D["single_detector_travel_s"]
 #: Default ranking column of the classic scorer on the wavegram path: the
 #: coherent energy of the two events' tiles (`network_morphology`, the
-#: absolute `tile_coherence`), the paper's deterministic ranking. It asks the
+#: absolute `tile_coherence`), a deterministic ranking. It asks the
 #: two detectors to be loud in the same places of the plane, where
 #: `network_enwdf` (the quadrature sum of the two `EnWDF`) is large whenever
 #: one detector is loud, a single loud glitch included.
@@ -218,7 +218,7 @@ def _reconstructions(graphs, labels):
 
 
 def wavegram_stage(triggers):
-    """Stage 2 of the paper path, per detector.
+    """Stage 2 of the wavegram path, per detector.
 
     :param triggers: ``{ifo: trigger table with coefficients}``.
     :return: tuple -- (graphs, labels, events, maps), each ``{ifo: ...}``.

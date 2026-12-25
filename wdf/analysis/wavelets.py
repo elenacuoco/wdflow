@@ -54,15 +54,10 @@ exception: it thresholds coefficients with the Donoho-Johnstone *universal*
 threshold (Donoho & Johnstone 1994), a general, transient-shape-agnostic
 statistical rule (depends only on the noise scale and coefficient count, not
 on any assumed signal shape), then sums the surviving coefficients' energy.
-The intended longer-term consumer of the raw `wt*` values themselves is a
-downstream learned model (e.g. a normalizing flow) trained to estimate
-parameters directly from them -- `wavelet_energy_snr` is a principled interim
-statistic, not a replacement for that.
 
-Kept free of wdf/py4tsa imports, like the rest of wdfLib besides io.py --
-operates on plain numpy arrays / already-materialized `wt*` DataFrame
-columns, so it works offline on saved trigger CSVs without a wdf/py4tsa
-install.
+Kept free of py4tsa imports -- operates on plain numpy arrays /
+already-materialized `wt*` DataFrame columns, so it works offline on saved
+trigger files without a py4tsa install.
 """
 from __future__ import annotations
 

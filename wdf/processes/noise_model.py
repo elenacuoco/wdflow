@@ -45,13 +45,13 @@ over each band of `NoiseBands`. A rule passes when every piece lies within
 `NoiseCheckRange` in every band.
 
 `choose_noise_model` runs the rules in order on the stream the worker will
-whiten (with M4, the conditioned stream with the glitch atoms subtracted:
+whiten (with glitch subtraction, the conditioned stream with the glitch atoms subtracted:
 the rules fitted on the stretch itself then fit on the cleaned stream).
 When no rule passes the detector's method is "failed": it is searched with
 the models of the last stable rule tried and is left out of the network
 events. A "quiet" model is fitted outside the stretch and does not depend on
 the glitch subtraction; the order of the offline flavour is: the first
-models (`initial_models`), the M4 census and fit through them, then
+models (`initial_models`), the glitch census and fit through them, then
 `choose_noise_model` on the cleaned stream.
 
 Every default is in the table ``[noise_model]`` of wdf/config/defaults.toml.
@@ -229,7 +229,7 @@ class NoiseRun:
     """One run of valid data of a detector, as the rules read it.
 
     :param conditioned: ``(samples, GPS of the first, rate)``: the stream the
-        worker whitens (`waveform_completion.conditioned_stretch`; with M4,
+        worker whitens (`waveform_completion.conditioned_stretch`; with glitch subtraction,
         the glitch atoms subtracted).
     :param start: GPS the first model whitens from (the worker's first
         whitened second, its warm-up included).
@@ -538,7 +538,7 @@ def check_models(run, models, par, settings):
 
 
 def initial_models(runs, par, settings, quiet=None):
-    """The models the M4 census whitens through before the choice: the
+    """The models the glitch census whitens through before the choice: the
     "quiet" model when `NoiseModel` is "quiet" and it was found, else those
     of the first rule fitted on the stretch.
 

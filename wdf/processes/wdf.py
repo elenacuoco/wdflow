@@ -58,8 +58,7 @@ def use_min_frequency(classify, f_min, fs):
     is <= `f_min`, read on its own layout (pyramid levels, packet bands,
     LocalCos rows): they are out of the window's noise scale, out of the block
     rule and out of EnWDF, and the trigger holds zeros there (p4TSA
-    `WDF2Classify.SetMinFrequency`). At a window of 1024 and 2048 Hz, 16 Hz
-    drops pyramid indices 0-15 and LocalCos128 rows 0-1.
+    `WDF2Classify.SetMinFrequency`).
 
     :type classify: py4tsa.tsa.WDF2Classify
     :param classify: the search to restrict.
@@ -77,8 +76,8 @@ def use_min_frequency(classify, f_min, fs):
         return 0.0
     if not hasattr(classify, "SetMinFrequency"):
         raise RuntimeError(
-            f"the installed py4tsa has no WDF2Classify.SetMinFrequency; MinFrequency {f_min} Hz needs "
-            "p4TSA feature/cosine-packets d335d33 or later")
+            f"the installed py4tsa has no WDF2Classify.SetMinFrequency, which a minimum frequency of "
+            f"{f_min} Hz needs; install a later release")
     classify.SetMinFrequency(f_min, float(fs))
     return f_min
 
@@ -86,9 +85,8 @@ def use_min_frequency(classify, f_min, fs):
 def use_block(classify, length, lam):
     """Set the block rule's length L and its lambda in every candidate.
 
-    L is in coefficients, 0 for round(ln window) (Cai's choice, p4TSA's
-    default); lambda is the energy threshold in units of L sigma^2, 4.505 in
-    p4TSA (calibrated for L of about 7). Called before the bases are set, so
+    L is in coefficients, 0 for round(ln window) (Cai 1999); lambda is the
+    energy threshold in units of L sigma^2. Called before the bases are set, so
     that `SetBases` checks its bands against the L in force.
 
     :type classify: py4tsa.tsa.WDF2Classify
@@ -108,8 +106,8 @@ def use_block(classify, length, lam):
                 if has else (None, None))
     if not has:
         raise RuntimeError(
-            "the installed py4tsa has no WDF2Classify.SetBlock; BlockLength and BlockLambda need "
-            "p4TSA feature/cosine-packets a6e8d3e or later")
+            "the installed py4tsa has no WDF2Classify.SetBlock, which BlockLength and BlockLambda "
+            "need; install a later release")
     length = 0 if length is None else int(length)
     lam = float(classify.GetBlockLambda()) if lam is None else float(lam)
     classify.SetBlock(length, lam)
@@ -145,8 +143,8 @@ def use_block_remainder(classify, mode):
         return mode
     if not hasattr(classify, "SetBlockRemainder"):
         raise RuntimeError(
-            f"the installed py4tsa has no WDF2Classify.SetBlockRemainder; BlockRemainder {mode!r} needs "
-            "p4TSA feature/cosine-packets 5aeba62 or later")
+            f"the installed py4tsa has no WDF2Classify.SetBlockRemainder, which BlockRemainder {mode!r} "
+            "needs; install a later release")
     classify.SetBlockRemainder(mode)
     return mode
 
@@ -250,8 +248,8 @@ class wdf(Observable):
         :param wavThresh: the rule for the coefficients of a window; None (the default) reads it
             from `WdfParams.ThresholdRule` (`wdf.config.Parameters.threshold_rule`, `[run]
             ThresholdRule` when unset): `block`, contiguous coefficients of one level judged together (Cai 1999), or
-            `dohonojohnston`, the universal threshold on each coefficient alone, which the method
-            paper's runs used. The rule in force is written back to `ThresholdRule`.
+            `dohonojohnston`, the universal threshold on each coefficient alone. The rule in force
+            is written back to `ThresholdRule`.
 
         `WdfParams.BlockLength` (coefficients, 0 for round(ln window)) and `WdfParams.BlockLambda`
         set the block rule's L and lambda (`use_block`); unset keeps p4TSA's. The values in

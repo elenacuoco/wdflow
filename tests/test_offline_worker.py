@@ -1,4 +1,4 @@
-"""The offline worker: wdfUnitDSWorker plus M4 and the segment's ridge."""
+"""The offline worker: wdfUnitDSWorker plus the glitch subtraction and the segment's ridge."""
 import glob
 import json
 import os
@@ -24,7 +24,7 @@ def _sub(tmp_outdir, name):
 
 @pytest.mark.parametrize("extra", [{}, TRUNCATED])
 def test_without_m4_it_is_the_ds_worker(tmp_outdir, extra):
-    """M4 off and the same parameters: the same triggers as wdfUnitDSWorker,
+    """Glitch subtraction off and the same parameters: the same triggers as wdfUnitDSWorker,
     with or without the ridge, which reads the stream and changes nothing."""
     old = run_segment_process(_sub(tmp_outdir, "ds"), **extra)
     new = run_segment_process(_sub(tmp_outdir, "off"), worker_class=wdfUnitOffline, **extra)

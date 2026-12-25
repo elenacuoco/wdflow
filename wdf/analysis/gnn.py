@@ -13,11 +13,9 @@ maintained scatter/aggregation backend, instead of a hand-rolled per-graph loop.
 
 Training positives are known astrophysical events in the analyzed segment(s);
 negatives are accidental/background cross-detector edges (including
-time-slide background from significance.BackgroundEstimator). With only a
-handful of real positive events even across several long continuous segments,
-`fit` is still, numerically, closer to a proof-of-concept calibration than a
-large-scale production run -- a synthetic-injection extension (bilby/pycbc)
-to get a larger, better-balanced training set is noted as future work.
+time-slide background from significance.BackgroundEstimator). The
+calibration is only as good as the number of positives it is trained on;
+injections give a larger and better-balanced training set.
 
 Requires `pip install -e ".[gnn]"` (torch + torch_geometric). Importing this
 module without them installed raises ImportError with that instruction -- the

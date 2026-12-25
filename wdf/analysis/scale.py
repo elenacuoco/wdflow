@@ -10,7 +10,7 @@ of them is computed from the same data. Adding them would count one transient's
 energy several times.
 
 They are made comparable instead of combined. The search statistic is not the
-same quantity at two window lengths -- the Donoho-Johnstone threshold deciding
+same quantity at two window lengths -- the threshold rule deciding
 which coefficients survive depends on how many the window holds -- so each
 window length's energy is mapped through its own background distribution to a
 probability, and from there to a significance

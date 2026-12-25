@@ -1,12 +1,12 @@
 """Stage 2 of the track path: a detector's triggers as seeds of tracks across
 windows, and the waveform along each track.
 
-The paper path (`wdf.analysis.detector_graph`) groups a detector's triggers
+The wavegram path (`wdf.analysis.detector_graph`) groups a detector's triggers
 into events and describes each event by the coefficients its triggers kept.
 The track path describes it by a track through the detector's full,
 unthresholded cell map (`wdf.analysis.ridge_tracking`): each trigger is a
 seed, the track is the local alignment through the seed's loudest tile,
-followed back into the past (the inspiral) and forward (the merger), and the
+followed backward and forward in time, and the
 event's waveform is the inverse transform of the coefficients under the track.
 
 The chain:

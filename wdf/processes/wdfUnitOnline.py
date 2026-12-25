@@ -54,7 +54,7 @@ The chain, block by block of `len` seconds:
    stays causal, at the same latency.
 
    With `GlitchAtomsFrom` set to the ``GlitchAtoms`` file of an offline run
-   (`wdf.processes.wdfUnitOffline`, M4) the worker subtracts those atoms
+   (`wdf.processes.wdfUnitOffline`) the worker subtracts those atoms
    from its conditioned samples, block by block, before everything else:
    the model fits, the whitening, the census, the search and the ridge all
    see the cleaned stream. The atoms are evaluated at the worker's rate

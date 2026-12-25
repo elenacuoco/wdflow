@@ -178,7 +178,7 @@ def test_the_track_configuration_is_the_zerophase_one_on_the_track_path():
 
 
 @pytest.mark.parametrize("name", sorted(CONFIGS))
-def test_the_shipped_configurations_select_the_paper_path(name):
+def test_the_shipped_configurations_select_the_wavegram_path(name):
     from wdf.config.Parameters import network_path
 
     assert network_path(load_config(CONFIGS[name], "H1")) == ("wavegram", "wavegram", "classic")
@@ -245,7 +245,7 @@ C20 = os.path.join(ROOT, "configs", "offline_c20.toml")
 
 
 def test_the_offline_c20_configuration_is_the_offline_one_from_20_hz():
-    """configs/offline_c20.toml is offline_default.toml with the C20 search band, ridge
+    """configs/offline_c20.toml is offline_default.toml with a search band from 20 Hz, ridge
     map and input rate, its keys commented and read, and it builds its worker."""
     off, c20 = load_config(CONFIGS["offline"], "H1"), load_config(C20, "H1")
     a, b = vars(off), vars(c20)

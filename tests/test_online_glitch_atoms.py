@@ -1,4 +1,4 @@
-"""GlitchAtomsFrom: the online worker on samples cleaned by an offline run's M4 atoms."""
+"""GlitchAtomsFrom: the online worker on samples cleaned by an offline run's glitch atoms."""
 import json
 
 import numpy as np

@@ -51,10 +51,10 @@ MinFrequency = "<unset>"  # [Hz] tiles at or below this frequency leave sigma, t
 
 [worker.offline]
 BandPassPhase = "zero"  # [name] band-pass phase of the offline worker (only zero is accepted)
-GlitchSubtraction = false  # [bool] M4 sine-Gaussian glitch subtraction before the whitening
+GlitchSubtraction = false  # [bool] sine-Gaussian glitch subtraction before the whitening
 Ridge = false  # [bool] ridge over the segment's whitened stream
-GlitchCleanFitStretch = true  # [bool] with M4, clean the noise-model fit stretch of census transients and fit again
-GlitchRejectFitStretch = false  # [bool] with M4, refuse a fit stretch that still holds transients after cleaning
+GlitchCleanFitStretch = true  # [bool] with glitch subtraction, clean the noise-model fit stretch of census transients and fit again
+GlitchRejectFitStretch = false  # [bool] with glitch subtraction, refuse a fit stretch that still holds transients after cleaning
 RidgeWaveforms = 10  # [count] highest-ranked ridge candidates whose integrated energy is computed
 slot_grid_tolerance = 1e-6  # [-] largest fractional slot offset accepted when aligning the detectors' cell maps (numerical setting)
 
@@ -99,7 +99,7 @@ flush_every = 500  # [count] triggers buffered per Parquet row group of SingleEv
 
 # ============================================================================
 # Signal conditioning: band-pass and decimation, zero-phase whitening, glitch
-# subtraction (M4) and the census of transients.
+# subtraction and the census of transients.
 
 [bandpass]
 BandPassFilter = "cheby2"  # [name] family of the band-pass: "cheby2" (Chebyshev type II band-pass) or "butterworth" (high-pass cascaded with a low-pass)
