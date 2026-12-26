@@ -16,6 +16,11 @@ To compare many waveforms on the same window of data (draws of a posterior, a
 grid of templates) `candidate_energies` gives the energy each of them projects
 without bringing any to time, the spectrum of the window computed once.
 
+The projection does not depend on the scale of a whitened waveform, and the
+functions above leave it out. How large the same waveform is in the
+detectors, one against another, is given by `template_norms`, from the scale
+`TransferFunction` divides out.
+
 The waveform starts as pycbc starts a time-domain waveform made from a
 frequency-domain approximant: a half-Kaiser rise from a lower frequency to
 `f_lower`.
@@ -123,11 +128,14 @@ class TransferFunction:
     :type response: wdf.analysis.whitening_response.WhiteningResponse
     :param size: samples of the transform at the stream's rate.
     :param raw_rate: Hz, rate the decimation starts from.
+    :param with_scale: give also the size of the largest value, by which the
+        others are divided.
     :return: numpy.ndarray (complex64) -- the values at ``k rate / size``, the
-        largest of unit size: the projection does not depend on the scale.
+        largest of unit size: the projection does not depend on the scale. With
+        `with_scale` a tuple: the values, the scale (float).
     """
 
-    def __new__(cls, response, size, raw_rate):
+    def __new__(cls, response, size, raw_rate, with_scale=False):
         from scipy.signal import firwin
 
         from wdf.analysis.whitening_response import decimation
@@ -144,7 +152,9 @@ class TransferFunction:
             taps = firwin(2 * half + 1, 1.0 / step, window=("kaiser", SCIPY_RESAMPLE_KAISER))
             f = np.arange(out.size) * response.rate / size
             out = out * (np.cos(2 * np.pi * np.outer(f / raw_rate, np.arange(-half, half + 1))) @ taps)
-        return (out / np.abs(out).max()).astype(np.complex64)
+        largest = np.abs(out).max()
+        values = (out / largest).astype(np.complex64)
+        return (values, float(largest)) if with_scale else values
 
 
 def _interpolated(values, place):
@@ -198,6 +208,36 @@ def whitened_quadratures(knots, transfer, arrivals, rate, size, window, beta=_D[
     return out / out.square().sum(-1, keepdim=True).sum(2, keepdim=True).sqrt().clamp_min(torch.finfo(torch.float32).tiny)
 
 
+def template_norms(knots, transfer, scale, rate, size):
+    """The norm every whitened waveform has in every detector, for the same
+    strain in all of them: the SNR it would have there at equal response of
+    the detectors to its direction and polarisation.
+
+    The norms of a row share a factor that is not given (the amplitudes of
+    `frequency_knots` are relative to the first), so only the ratios between
+    the detectors of a row have a meaning. The waveform is taken from its
+    ``f_lower``, the rise before it left out: that frequency should be the one
+    it has where the window of the projection starts.
+
+    :param knots: tensor ``(n, len(HEADER) + 2 K)`` (float64), rows of `frequency_knots`.
+    :param transfer: tensor ``(n, detectors, size // 2 + 1)``, `TransferFunction`.
+    :param scale: tensor ``(n, detectors)`` (float64), the scale
+        `TransferFunction` gives with `with_scale`.
+    :param rate: Hz.
+    :param size: samples of the transform.
+    :return: tensor ``(n, detectors)`` (float64).
+    """
+    header, k = len(HEADER), (knots.shape[1] - len(HEADER)) // 2
+    f = torch.arange(1, size // 2, device=knots.device, dtype=torch.float64) * float(rate) / size
+    start, rise, stop = (knots[:, HEADER.index(name), None] for name in ("start", "f_lower", "stop"))
+    log = torch.log(f)
+    place = (log - torch.log(start)) / (torch.log(stop) - torch.log(start)) * (k - 1)
+    amplitude = (_interpolated(knots[:, header:header + k], place) * torch.exp(INSPIRAL_AMPLITUDE_POWER * (log - torch.log(rise)))
+                 * ((f >= rise) & (f <= stop)))
+    weight = transfer[..., 1:size // 2].abs().double().square()
+    return torch.einsum("nf,ndf->nd", amplitude.square(), weight).sqrt() * scale
+
+
 def _pseudo_inverse(g):
     """The pseudo-inverse of symmetric 2 x 2 matrices, as `numpy.linalg.pinv`:
     one that spans a single dimension is inverted on it, a null one is null."""
@@ -209,7 +249,7 @@ def _pseudo_inverse(g):
     return torch.where(whole[..., None, None], adjoint / torch.where(whole, det, 1.0)[..., None, None], g / one)
 
 
-def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, statistic):
+def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, statistic, energies=False):
     """The data of a pair projected on the quadratures of its two detectors:
     `projection.project_quadratures`, `best_pair_shift`, `shifted_projection`
     and `pair_coherence` for a batch.
@@ -223,9 +263,11 @@ def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, st
     :param max_lag_s: largest delay between the two detectors, s.
     :param statistic: ``(first, last)`` samples of the window the coherence is
         computed on.
+    :param energies: give also the energies of the two projections on that
+        window, of which cc holds only the sum.
     :return: tensor ``(n, 8)`` (float64) -- SNR in the first, in the second,
         of the two together, the shifts in s, rho_c, cc, the lag in s (first
-        minus second).
+        minus second). With `energies` ``(n, 10)``: E_A and E_B after them.
     """
     n, samples, k = data.shape[0], data.shape[-1], int(max_shift)
     size = _fast_size(samples + k)
@@ -258,7 +300,8 @@ def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, st
     x = cross.abs().gather(1, top[:, None])[:, 0]
     cc = 2 * x / own.sum(1).clamp_min(1e-12)
     return torch.stack([held[:, 0].sqrt(), held[:, 1].sqrt(), held.sum(1).sqrt(), moves[at[:, 0]] / float(rate),
-                        moves[at[:, 1]] / float(rate), torch.sqrt(x * cc), cc, -lags[top] / float(rate)], 1)
+                        moves[at[:, 1]] / float(rate), torch.sqrt(x * cc), cc, -lags[top] / float(rate),
+                        *(own.unbind(1) if energies else ())], 1)
 
 
 def candidate_energies(data, knots, transfer, arrivals, rate, size, max_shift, max_lag_s, block=_D["block"]):
