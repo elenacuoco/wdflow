@@ -838,6 +838,7 @@ default of a library argument or setting of the module the table is named after.
 | `rise_step` | `0.99` | - | ... its start is searched in steps of this factor, as pycbc does |
 | `cutoff` | `0.2` | - | largest frequency times total mass, where IMRPhenomD ends |
 | `beta` | `8.0` | - | Kaiser parameter of the rise at the start, as pycbc makes it |
+| `block` | `8` | count | frequencies of the transform summed together when many waveforms are compared on one window (candidate_energies) |
 
 ### `[flow.training]`
 
