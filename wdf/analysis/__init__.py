@@ -38,7 +38,7 @@ from wdf.analysis.ridge import (
     event_ridge,
     event_ridge_features,
 )
-from wdf.analysis.skymap import credible_area, localise, sky_grid
+from wdf.analysis.skymap import credible_area, delays_closure, localise, localise_delays, sky_grid
 from wdf.analysis.modes import (
     DetectionMode,
     compare_modes,
@@ -105,6 +105,8 @@ __all__ = [
     "event_ridge_features",
     "RIDGE_FEATURES",
     "localise",
+    "localise_delays",
+    "delays_closure",
     "credible_area",
     "sky_grid",
     "localise",
