@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org).
 
 - `PosteriorFlow.draws` and `most_probable`: `inverse` (`[flow] inverse`, `"passes"` by default). `"ordered"` computes every unit of the flow's networks once: the same random numbers, draws equal up to the rounding of single precision, several times faster.
 - `wdf.analysis.projection_batch`: many aligned-spin binaries whitened and projected on the data of a pair at once, on a torch device (`frequency_knots`, `TransferFunction`, `whitened_quadratures`, `pair_projections`; `[projection_batch]`).
+- `wdf.analysis.reconstruction`: a series denoised by thresholding overlapping windows in one basis with p4TSA's `WaveletThreshold` (`denoise_window`, `denoise_series`, `window_tiling`).
 
 ## 1.7.0 --- 2026-12-25
 
