@@ -111,3 +111,6 @@ response = WhiteningResponse.load(path, whitening_settings(par, history, gps))
 quadratures = [response.whiten(h, rate, first, start, n) for h in (hp, hc)]
 projection = project_quadratures(data, quadratures, max_shift)
 ```
+
+`shift_probability(projection)` gives the probability of every shift, that is the
+arrival time in that detector with its uncertainty, the waveform held fixed.
