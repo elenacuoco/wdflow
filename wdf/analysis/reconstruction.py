@@ -77,6 +77,125 @@ def inverse_transform(coefficients, wave):
     return view.to_array(0)
 
 
+def denoise_window(samples, fs, wave, rule, mode="hard", sigma=1.0, factor=1.0, coefficients=0, min_frequency=0.0):
+    """One window denoised by thresholding: transformed whole in one basis,
+    its coefficients selected by p4TSA's `WaveletThreshold`, the ones left
+    transformed back.
+
+    :type samples: numpy.ndarray
+    :param samples: the window, a power of 2 of samples.
+    :type fs: float
+    :param fs: sampling rate, Hz (read with `min_frequency`).
+    :type wave: str
+    :param wave: the basis, by the names of `basis_transform`.
+    :type rule: str
+    :param rule: the rule of `WaveletThreshold`: ``"dohonojohnston"`` keeps
+        what exceeds ``factor * sqrt(2 ln n) * s`` for the n coefficients at
+        or above `min_frequency`, s being read from the window's own median;
+        ``"cuoco"`` the same with s = `sigma`; ``"block"`` judges blocks of
+        neighbouring coefficients; ``"highest"`` keeps the `coefficients`
+        largest.
+    :type mode: str
+    :param mode: ``"hard"``, or ``"soft"`` to shrink what is kept by the
+        threshold.
+    :type sigma: float
+    :param sigma: the noise scale of the samples, for ``"cuoco"``.
+    :type factor: float
+    :param factor: factor on the universal threshold, for ``"cuoco"`` and
+        ``"dohonojohnston"``.
+    :type coefficients: int
+    :param coefficients: how many ``"highest"`` keeps.
+    :type min_frequency: float
+    :param min_frequency: Hz; the coefficients whose band ends at or below it
+        are dropped (0: none).
+    :return: numpy.ndarray -- the denoised window.
+    """
+    from py4tsa.tsa import WaveletThreshold
+    from wdf.analysis.wavelets import packet_depth
+    from wdf.structures.array2SeqView import array2SeqView
+
+    samples = np.asarray(samples, dtype=float).reshape(-1)
+    n = samples.size
+    transform = basis_transform(n, wave)
+    view = array2SeqView(0.0, float(fs), n).Fill(0.0, samples.copy())
+    transform.Forward(view)
+    threshold = WaveletThreshold(n, int(coefficients), float(sigma))
+    threshold.SetLayout(packet_depth(wave))
+    threshold.SetMinFrequency(float(min_frequency), float(fs))
+    if float(factor) != 1.0:
+        threshold.SetUniversalFactor(float(factor))
+    threshold(view, getattr(WaveletThreshold, rule), getattr(WaveletThreshold, mode))
+    transform.Inverse(view)
+    return view.to_array(0)
+
+
+def window_tiling(size, window, overlap):
+    """Overlapping windows over a series, and the stretch each one answers for.
+
+    The windows step by ``window - overlap``; the last one ends with the
+    series. Each keeps its samples up to the middle of its overlap with the
+    next, so the stretches cover the series once and lie at least
+    ``overlap / 2`` inside their windows, except at the ends of the series.
+
+    :type size: int
+    :param size: length of the series, samples.
+    :type window: int
+    :param window: window length, samples.
+    :type overlap: int
+    :param overlap: samples shared by consecutive windows, even.
+    :return: list of ``(first, start, stop)`` -- first sample of the window and
+        the stretch ``[start, stop)`` it keeps; empty when the series is
+        shorter than a window.
+    :raises ValueError: if the overlap is odd or does not fit in the window.
+    """
+    size, window, overlap = int(size), int(window), int(overlap)
+    if not 0 <= overlap < window or overlap % 2:
+        raise ValueError(f"the overlap must be even and smaller than the window; got {overlap} of {window}")
+    if size < window:
+        return []
+    first = list(range(0, size - window + 1, window - overlap))
+    if first[-1] != size - window:
+        first.append(size - window)
+    stop = [a + window - overlap // 2 for a in first[:-1]] + [size]
+    return list(zip(first, [0] + stop[:-1], stop))
+
+
+def denoise_series(samples, fs, window, overlap, wave, rule, at=None, **threshold):
+    """A series denoised window by window (`denoise_window`), each window
+    keeping its own stretch of `window_tiling`.
+
+    :type samples: numpy.ndarray
+    :param samples: the series; every sample must be finite.
+    :type fs: float
+    :param fs: sampling rate, Hz.
+    :type window: int
+    :param window: window length, samples, a power of 2.
+    :type overlap: int
+    :param overlap: samples shared by consecutive windows, even.
+    :type wave: str
+    :param wave: the basis, by the names of `basis_transform`.
+    :type rule: str
+    :param rule: the rule of `denoise_window`.
+    :type at: array-like or None
+    :param at: sample positions of interest: only the windows whose stretch
+        holds one are denoised, the others are left zero. None: every window.
+    :param threshold: the other arguments of `denoise_window`.
+    :return: ``(series, windows, denoised)`` -- the denoised series, zero where
+        no window was denoised and everywhere for a series shorter than a
+        window; the number of windows and of those denoised.
+    """
+    samples = np.asarray(samples, dtype=float)
+    out, tiling, done = np.zeros(samples.size), window_tiling(samples.size, window, overlap), 0
+    at = None if at is None else np.sort(np.asarray(at))
+    for first, start, stop in tiling:
+        if at is not None and np.searchsorted(at, stop) == np.searchsorted(at, start):
+            continue
+        out[start:stop] = denoise_window(samples[first:first + int(window)], fs, wave, rule,
+                                         **threshold)[start - first:stop - first]
+        done += 1
+    return out, len(tiling), done
+
+
 OVERLAP_POLICIES = ("overlap_add", "central_window")
 
 
