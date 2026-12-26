@@ -325,22 +325,30 @@ class PosteriorFlow(nn.Module):
                for q, _ in self._sampled(x, samples, seed, batch, inverse)]
         return np.concatenate(out) if out else np.zeros((0, int(samples), len(self.settings.parameters)), np.float32)
 
-    def most_probable(self, x, samples=_D["samples"], seed=None, batch=_D["batch"], inverse=_D["inverse"]):
-        """The posterior draw of largest probability density of every window.
+    def most_probable(self, x, samples=_D["samples"], seed=None, batch=_D["batch"], inverse=_D["inverse"], count=None):
+        """The posterior draw of largest probability density of every window,
+        or the `count` of largest density.
 
         :param x: as `draws`.
         :param samples: as `draws`.
         :param seed: as `draws`.
         :param batch: as `draws`.
         :param inverse: as `draws`.
-        :return: numpy.ndarray -- ``(windows, parameters)``, in the units of
-            the parameters.
+        :param count: how many draws of a window are kept, by decreasing
+            density; None: the first alone. The random numbers do not depend
+            on it.
+        :return: numpy.ndarray -- ``(windows, parameters)``, or ``(windows,
+            count, parameters)`` with `count`, in the units of the parameters.
+        :raises ValueError: if `count` is below 1 or above `samples`.
         """
-        out = []
+        if count is not None and not 1 <= int(count) <= int(samples):
+            raise ValueError(f"count {count}: from 1 to the {samples} draws of a window")
+        out, n = [], len(self.settings.parameters)
         for q, density in self._sampled(x, samples, seed, batch, inverse):
-            best = density().argmax(0)
-            out.append((q[best, torch.arange(q.shape[1], device=q.device)] * self.std + self.mean).cpu().numpy())
-        return np.concatenate(out) if out else np.zeros((0, len(self.settings.parameters)), np.float32)
+            best = density().argsort(dim=0, descending=True, stable=True)[:int(count or 1)]                  # (count, windows)
+            held = (q[best, torch.arange(q.shape[1], device=q.device)] * self.std + self.mean).cpu().numpy()
+            out.append(held[0] if count is None else held.swapaxes(0, 1))
+        return np.concatenate(out) if out else np.zeros((0, n) if count is None else (0, int(count), n), np.float32)
 
     def save(self, path, **notes):
         """Write the weights with what rebuilds and reads them: the settings,
