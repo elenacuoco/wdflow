@@ -100,3 +100,22 @@ def test_coherence_is_the_formula_to_the_bit():
     expected = 2 * x / np.maximum(a + b, 1e-12)
     assert np.array_equal(cc, expected) and np.array_equal(rho, np.sqrt(x * expected))
     assert pj.coherence(0.0, 0.0, 0.0) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize("amplitude", [6.0, 12.0])
+def test_the_shift_probability_covers_the_true_shift(amplitude):
+    rng, w = np.random.default_rng(11), quadratures(width=0.02)
+    w = w / np.sqrt((w ** 2).sum(1, keepdims=True))
+    inside, spread, k = [], [], 40
+    for _ in range(400):
+        true = int(rng.integers(-15, 16))
+        phase = rng.uniform(0, 2 * np.pi)
+        x = pj.shifted(amplitude * (np.cos(phase) * w[0] + np.sin(phase) * w[1]), true) + rng.standard_normal(w.shape[1])
+        p = pj.shift_probability(pj.project_quadratures(x, w, k))
+        assert p.size == 2 * k + 1 and p.sum() == pytest.approx(1.0)
+        order = np.argsort(-p)
+        held = order[:int(np.searchsorted(np.cumsum(p[order]), 0.9)) + 1]
+        inside.append(true + k in held)
+        spread.append(np.sqrt(p @ np.arange(-k, k + 1.0) ** 2 - (p @ np.arange(-k, k + 1.0)) ** 2))
+    assert 0.86 <= np.mean(inside) <= 0.99                     # whole samples: the region holds 0.9 or a little more
+    assert np.median(spread) == pytest.approx(np.sqrt(2) * 0.02 * FS / amplitude, rel=0.35)

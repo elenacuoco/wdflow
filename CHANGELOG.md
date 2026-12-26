@@ -12,6 +12,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `wdf.analysis.reconstruction`: a series denoised by thresholding overlapping windows in one basis with p4TSA's `WaveletThreshold` (`denoise_window`, `denoise_series`, `window_tiling`).
 - `PosteriorFlow.most_probable`: `count`, the draws of largest density of every window instead of the first alone (the random numbers do not change). `projection_batch.candidate_energies`: the energy the data of a pair project on many waveforms per window, fast and approximate, to choose among them.
 - `projection_batch.template_norms`: the norm of a whitened waveform in every detector for the same strain, their relative sensitivity to it; `TransferFunction(with_scale=True)` gives the scale it divides out, `pair_projections(energies=True)` the energies of the two projections. The defaults change nothing.
+- `wdf.analysis.projection.shift_probability`: the probability of every shift of a projection, given the waveform: the arrival time in one detector with its uncertainty.
 
 ### Fixed
 

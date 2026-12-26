@@ -7,8 +7,9 @@ waveform a quarter of a turn later). The least-squares combination is its
 estimate in the data, and the energy of that estimate, ``rho^2``, is the
 statistic of the projection. `project_quadratures` gives both at every shift of
 the waveform within a range, `best_pair_shift` chooses the shifts of two
-detectors together, within the delay the pair allows, and `shifted_projection`
-is the estimate at a shift.
+detectors together, within the delay the pair allows, `shifted_projection`
+is the estimate at a shift, and `shift_probability` how the data distribute the
+arrival among the shifts.
 
 `coherence` is the network correlation of two energies and their cross energy
 X, ``cc = 2 X / (E_A + E_B)``, and the ranking ``rho_c = sqrt(X cc)``: the
@@ -156,6 +157,24 @@ def shifted_projection(quadratures, projection, index):
     """
     w = np.atleast_2d(np.asarray(quadratures, dtype=float))
     return shifted(projection.coefficients[:, index] @ w, projection.shifts[index])
+
+
+def shift_probability(projection):
+    """The probability of every shift of a projection, given the waveform.
+
+    In unit-variance Gaussian noise the likelihood of a shift, its two
+    coefficients integrated over with a flat prior, is proportional to
+    ``exp(rho^2 / 2)``. All the shifts are taken as equally likely before the
+    data. The parameters of the waveform are held fixed: where they are
+    uncertain, the arrival is less known than this. With a weak signal several
+    separate shifts share the probability, those of the noise among them.
+
+    :type projection: Projection
+    :return: numpy.ndarray -- one value per shift, of unit sum.
+    """
+    half = 0.5 * np.asarray(projection.energy, dtype=float)
+    weight = np.exp(half - half.max())
+    return weight / weight.sum()
 
 
 def best_pair_shift(first, second, offset_s, rate, max_lag_s):
