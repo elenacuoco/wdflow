@@ -9,6 +9,10 @@ Versions follow [semantic versioning](https://semver.org).
 - `PosteriorFlow.draws` and `most_probable`: `inverse` (`[flow] inverse`, `"passes"` by default). `"ordered"` computes every unit of the flow's networks once: the same random numbers, draws equal up to the rounding of single precision, several times faster.
 - `wdf.analysis.projection_batch`: many aligned-spin binaries whitened and projected on the data of a pair at once, on a torch device (`frequency_knots`, `TransferFunction`, `whitened_quadratures`, `pair_projections`; `[projection_batch]`).
 
+### Fixed
+
+- `draw_examples`: a source whose norms are so small or so large that their squares leave single precision gave windows that are not finite, and the training stopped. Every other example is the same to the bit. `WaveformBank` refuses a source without a finite norm above 0.
+
 ## 1.7.0 --- 2026-12-25
 
 ### Added
