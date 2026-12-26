@@ -81,6 +81,29 @@ def test_the_scale_and_the_energies_are_added_to_the_same_values():
         assert long[i, 8:].numpy() == pytest.approx([c.energy_first, c.energy_second], rel=1e-3)
 
 
+def test_the_free_phase_is_that_of_one_window():
+    rng = np.random.default_rng(4)
+    n, w, shift, lag, part = 6, 3000, 60, 21 / RATE, slice(500, 2500)
+    # quadratures a quarter of a turn from each other, the second detector turned by a random phase
+    t = np.arange(w) / RATE
+    wave = np.exp(2j * np.pi * (40 * t + 30 * t ** 2)) * np.hanning(w) * rng.uniform(0.2, 1.0, (n, 2, 1))
+    q = np.stack([wave.real, wave.imag], 2)
+    x = rng.standard_normal((n, 2, w)) + 0.4 * (wave * np.exp(1j * rng.uniform(0, 2 * np.pi, (n, 2, 1)))).real
+    offset = rng.uniform(-0.01, 0.01, n)
+    args = torch.tensor(x, dtype=torch.float32), torch.tensor(q, dtype=torch.float32), torch.tensor(offset), RATE, shift, lag, (500, 2500)
+    free, real, plain = (many.pair_projections(*args, energies=True, **k).numpy() for k in ({"phase": "free"}, {"phase": "real"}, {}))
+    assert np.array_equal(real, plain) and np.array_equal(free[:, :5], real[:, :5])   # SNRs and shifts do not depend on it
+    assert (free[:, 5] > real[:, 5] - 1e-2).all() and (free[:, 6] <= 1 + 1e-6).all()
+    for i in range(n):
+        p = [one.project_quadratures(x[i, d], q[i, d], shift) for d in range(2)]
+        b = one.best_pair_shift(*p, offset[i], RATE, lag)
+        c = one.pair_coherence(*(one.analytic_projection(q[i, d], p[d], k)[part] for d, k in enumerate((b.first, b.second))), RATE, lag, phase="free")
+        assert free[i, 5:7] == pytest.approx([c.rho_c, c.cc], abs=1e-3)
+        assert free[i, 7] == pytest.approx(c.lag_s, abs=1.5 / RATE) and free[i, 8:] == pytest.approx([c.energy_first, c.energy_second], rel=1e-3)
+    with pytest.raises(ValueError, match="phase"):
+        many.pair_projections(*args, phase="any")
+
+
 @pytest.mark.parametrize("m1, m2, spin", [(30.0, 20.0, 0.5), (4.0, 3.0, 0.0)])
 def test_the_norms_are_those_of_the_same_strain_whitened_in_each_detector(m1, m2, spin):
     pytest.importorskip("pycbc")

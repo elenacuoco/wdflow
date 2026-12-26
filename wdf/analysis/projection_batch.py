@@ -35,6 +35,7 @@ import numpy as np
 from wdf.config.constants import (CUBIC_NODES, INSPIRAL_AMPLITUDE_POWER, SCIPY_RESAMPLE_HALF_LENGTH, SCIPY_RESAMPLE_KAISER,
                                   SOLAR_MASS_S, TAYLORF2_1PN, TAYLORF2_2PN, TAYLORF2_NEWTONIAN, TAYLORF2_POWERS,
                                   TAYLORF2_SPIN, TAYLORF2_TAIL, THIRD)
+from wdf.analysis.projection import PHASES
 from wdf.config.defaults import defaults
 
 try:
@@ -249,7 +250,7 @@ def _pseudo_inverse(g):
     return torch.where(whole[..., None, None], adjoint / torch.where(whole, det, 1.0)[..., None, None], g / one)
 
 
-def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, statistic, energies=False):
+def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, statistic, energies=False, phase="real"):
     """The data of a pair projected on the quadratures of its two detectors:
     `projection.project_quadratures`, `best_pair_shift`, `shifted_projection`
     and `pair_coherence` for a batch.
@@ -265,10 +266,16 @@ def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, st
         computed on.
     :param energies: give also the energies of the two projections on that
         window, of which cc holds only the sum.
+    :param phase: ``"real"`` or ``"free"``, as in `projection.pair_coherence`:
+        free, X is the modulus of the cross-correlation of the analytic series
+        (`projection.analytic_projection`), and the energies are theirs. The
+        SNRs and the shifts do not depend on it.
     :return: tensor ``(n, 8)`` (float64) -- SNR in the first, in the second,
         of the two together, the shifts in s, rho_c, cc, the lag in s (first
         minus second). With `energies` ``(n, 10)``: E_A and E_B after them.
     """
+    if phase not in PHASES:
+        raise ValueError(f"phase {phase!r}: one of {PHASES}")
     n, samples, k = data.shape[0], data.shape[-1], int(max_shift)
     size = _fast_size(samples + k)
     moves = torch.arange(-k, k + 1, device=data.device)
@@ -293,9 +300,15 @@ def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, st
     own = (series.double() ** 2).sum(-1)
     limit = min(int(np.floor(max_lag_s * rate + 1e-9)), last - first - 1)
     size = _fast_size(last - first + limit)
-    s = torch.fft.rfft(series, size)
     lags = torch.arange(-limit, limit + 1, device=data.device)
-    cross = torch.fft.irfft(s[:, 1] * s[:, 0].conj(), size)[:, lags % size].double()       # sum b(t + lag) a(t)
+    if phase == "free":   # the same estimate a quarter of a turn away: (a - i b)(p + i q)
+        turned = (parts * torch.stack([-chosen[..., 1], chosen[..., 0]], -1)[..., None].float()).sum(2) * inside
+        own = (own + (turned.double() ** 2).sum(-1)) / 2
+        s = torch.fft.fft(torch.complex(series, turned), size)
+        cross = torch.fft.ifft(s[:, 1] * s[:, 0].conj(), size)[:, lags % size].abs().double() / 2
+    else:
+        s = torch.fft.rfft(series, size)
+        cross = torch.fft.irfft(s[:, 1] * s[:, 0].conj(), size)[:, lags % size].double()   # sum b(t + lag) a(t)
     top = cross.abs().argmax(1)
     x = cross.abs().gather(1, top[:, None])[:, 0]
     cc = 2 * x / own.sum(1).clamp_min(1e-12)

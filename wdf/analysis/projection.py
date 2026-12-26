@@ -14,7 +14,18 @@ is the estimate at a shift.
 X, ``cc = 2 X / (E_A + E_B)``, and the ranking ``rho_c = sqrt(X cc)``: the
 statistic of the coherent path search (`wdf.analysis.coherent_paths`), whose
 energies are those of the cells of a path. `pair_coherence` computes it on two
-time series. `wdf.analysis.track_coincidence.waveform_coherence` is another
+time series, whose sign is free but not their phase: a source gives two
+detectors the same waveform up to an amplitude, a delay and a phase, which
+depends on its direction, polarisation and inclination. With ``phase="free"``
+X is the modulus of the cross-correlation of the two analytic series
+(`analytic_projection`), the largest over a common turn of one of them, and the
+energies are those of the same series. The energies of the projections and the
+shifts are the same either way: each is already the largest over the phase in
+its detector. Of two projections on the same waveform the free X is about
+``sqrt(E_A E_B)`` whatever the data: cc then measures the balance of the two
+energies, not the agreement of two phases, in noise as in a signal.
+
+`wdf.analysis.track_coincidence.waveform_coherence` is another
 quantity: the correlation of the two analytic signals over the geometric mean
 of their energies, free of a common phase and of the amplitude ratio.
 
@@ -28,6 +39,9 @@ from __future__ import annotations
 from typing import NamedTuple
 
 import numpy as np
+
+#: What the cross energy of two series leaves free besides the delay.
+PHASES = ("real", "free")
 
 
 class Projection(NamedTuple):
@@ -64,11 +78,12 @@ class PairCoherence(NamedTuple):
 
     :param energy_first: sum of the squares of the first series.
     :param energy_second: the same of the second.
-    :param cross: X, the largest absolute cross-correlation within the lags.
+    :param cross: X, the largest absolute cross-correlation within the lags
+        (``phase="free"``: the largest modulus of that of the analytic series).
     :param cc: ``2 X / (E_A + E_B)``.
     :param rho_c: ``sqrt(X cc)``.
     :param lag_s: lag of X, first minus second, s.
-    :param sign: sign of the cross-correlation there.
+    :param sign: sign of the cross-correlation there (of its real part).
     """
 
     energy_first: float
@@ -158,6 +173,28 @@ def shifted_projection(quadratures, projection, index):
     return shifted(projection.coefficients[:, index] @ w, projection.shifts[index])
 
 
+def analytic_projection(quadratures, projection, index):
+    """The estimate of the waveform at one shift, and the same a quarter of a
+    turn away, as one complex series: the real part is `shifted_projection`.
+
+    With coefficients ``a, b`` of the quadratures ``p, q`` it is
+    ``(a - i b)(p + i q)``. Nothing is transformed, so the edges of the stretch
+    leave no trace.
+
+    :param quadratures: the two given to `project_quadratures`, the second the
+        first a quarter of a turn away.
+    :type projection: Projection
+    :param index: index of the shift.
+    :return: numpy.ndarray (complex) -- the samples, on those of the data.
+    :raises ValueError: if the quadratures are not two.
+    """
+    w = np.atleast_2d(np.asarray(quadratures, dtype=float))
+    if len(w) != 2:
+        raise ValueError(f"an analytic series needs two quadratures, not {len(w)}")
+    a, b = projection.coefficients[:, index]
+    return shifted((a - 1j * b) * (w[0] + 1j * w[1]), projection.shifts[index])
+
+
 def best_pair_shift(first, second, offset_s, rate, max_lag_s):
     """The shifts of two detectors with the largest total energy, among those
     whose delay stays within `max_lag_s`.
@@ -180,28 +217,41 @@ def best_pair_shift(first, second, offset_s, rate, max_lag_s):
     return PairShift(int(i), int(j), float(total[i, j]), float(lag[i, j]))
 
 
-def pair_coherence(first, second, rate, max_lag_s):
+def pair_coherence(first, second, rate, max_lag_s, phase="real"):
     """The coherent quantities of two series that begin at the same time.
 
     X is the largest absolute cross-correlation at a lag within
-    ``+-max_lag_s``, on whole samples.
+    ``+-max_lag_s``, on whole samples. With ``phase="free"`` the series are
+    analytic (`analytic_projection`), X is half the largest modulus of their
+    cross-correlation and an energy half the sum of the squared moduli: the
+    values of the real parts for a waveform of many cycles, with cc at most 1.
 
     :param first: samples of the first detector.
     :param second: samples of the second, as many.
     :param rate: Hz.
     :param max_lag_s: largest lag, s.
+    :param phase: ``"real"``, X free in sign, or ``"free"``, X free in phase.
     :return: PairCoherence.
-    :raises ValueError: if the series differ in length.
+    :raises ValueError: if the series differ in length, the phase is another
+        word, or it is free and a series is real.
     """
     from scipy.signal import fftconvolve
 
-    a, b = np.asarray(first, dtype=float), np.asarray(second, dtype=float)
+    if phase not in PHASES:
+        raise ValueError(f"phase {phase!r}: one of {PHASES}")
+    free = phase == "free"
+    if free and not (np.iscomplexobj(first) and np.iscomplexobj(second)):
+        raise ValueError("a free phase needs the analytic series of both detectors")
+    a, b = (np.asarray(s, dtype=complex if free else float) for s in (first, second))
     if a.size != b.size or not a.size:
         raise ValueError(f"the series hold {a.size} and {b.size} samples")
     limit = min(int(np.floor(max_lag_s * rate + 1e-9)), a.size - 1)
-    products = fftconvolve(b, a[::-1], "full")[a.size - 1 - limit:a.size + limit]
+    products = fftconvolve(b, a[::-1].conj(), "full")[a.size - 1 - limit:a.size + limit]
+    energies = tuple(float(np.vdot(s, s).real) for s in (a, b))
+    if free:   # two series in one: each quadrature holds half
+        products, energies = products / 2, tuple(e / 2 for e in energies)
     best = int(np.argmax(np.abs(products)))
-    cross, energies = float(np.abs(products[best])), (float(a @ a), float(b @ b))
+    cross = float(np.abs(products[best]))
     cc, rho_c = coherence(cross, *energies)
     return PairCoherence(*energies, cross, float(cc), float(rho_c), (limit - best) / float(rate),
-                         int(np.sign(products[best])))
+                         int(np.sign(products[best].real)))

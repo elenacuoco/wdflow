@@ -100,3 +100,61 @@ def test_coherence_is_the_formula_to_the_bit():
     expected = 2 * x / np.maximum(a + b, 1e-12)
     assert np.array_equal(cc, expected) and np.array_equal(rho, np.sqrt(x * expected))
     assert pj.coherence(0.0, 0.0, 0.0) == (0.0, 0.0)
+
+
+def test_the_analytic_projection_is_the_estimate_and_its_quarter_turn():
+    q = quadratures()
+    held = pj.project_quadratures(np.cos(0.7) * q[0] + np.sin(0.7) * q[1], q, 10)
+    z = pj.analytic_projection(q, held, 13)
+    assert z.real == pytest.approx(pj.shifted_projection(q, held, 13), abs=1e-12)
+    centre = pj.analytic_projection(q, held, 10)
+    assert centre.imag == pytest.approx(np.cos(0.7) * q[1] - np.sin(0.7) * q[0], abs=1e-6)
+    with pytest.raises(ValueError, match="two quadratures"):
+        pj.analytic_projection(q[:1], held, 0)
+
+
+@pytest.mark.parametrize("turn", [0.0, 0.5, np.pi / 2, 2.5, np.pi])
+def test_a_free_phase_recovers_what_a_turn_between_the_detectors_takes(turn):
+    """The same waveform in both, the second turned and `r` times as large: the
+    real X falls as the cosine of the turn, the free one is r E."""
+    q, r, delay = quadratures(width=0.2), 0.5, 7
+    energy = q[0] @ q[0]
+    first = pj.shifted(q[0], delay)
+    second = r * (np.cos(turn) * q[0] + np.sin(turn) * q[1])
+    held = [pj.project_quadratures(x, q, 20) for x in (first, second)]
+    at = pj.best_pair_shift(*held, 0.0, FS, 10 / FS)
+    pair = at.first, at.second
+    # no lag beyond the delay kept: a lag would turn the phase of a waveform of one frequency
+    series = [pj.shifted(pj.shifted_projection(q, h, k), -h.shifts[k]) for h, k in zip(held, pair)]
+    real = pj.pair_coherence(*series, FS, 0.0)
+    assert real.cross == pytest.approx(r * energy * abs(np.cos(turn)), abs=1e-3 * energy)
+    free = pj.pair_coherence(*(pj.analytic_projection(q, h, k) for h, k in zip(held, pair)), FS, 10 / FS, phase="free")
+    assert free.cross == pytest.approx(r * energy, rel=1e-3)
+    assert free.cc == pytest.approx(2 * r / (1 + r ** 2), rel=1e-3)
+    assert (free.energy_first, free.energy_second) == pytest.approx((energy, r ** 2 * energy), rel=1e-3)
+    assert free.lag_s == pytest.approx(delay / FS, abs=1.5 / FS)
+
+
+def test_a_free_phase_in_noise_leaves_only_the_balance_of_the_energies():
+    """Two projections of noise on one waveform: free, X is the root of the
+    product of the energies; real, it is that times the cosine of a phase at random."""
+    q, rng = quadratures(width=0.2), np.random.default_rng(2)
+    ratio = {"real": [], "free": []}
+    for _ in range(300):
+        held = [pj.project_quadratures(x, q, 0) for x in rng.standard_normal((2, q.shape[1]))]
+        z = [pj.analytic_projection(q, h, 0) for h in held]
+        for phase, pair in (("real", [s.real for s in z]), ("free", z)):
+            c = pj.pair_coherence(*pair, FS, 0.0, phase=phase)
+            assert c.cc <= 1 + 1e-9
+            ratio[phase].append(c.cross / np.sqrt(c.energy_first * c.energy_second))
+    assert np.array(ratio["free"]) == pytest.approx(1.0, abs=1e-6)
+    assert np.mean(ratio["real"]) == pytest.approx(2 / np.pi, abs=0.06)
+
+
+def test_the_phase_is_one_of_two_and_free_needs_analytic_series():
+    s = quadratures()[0]
+    with pytest.raises(ValueError, match="phase"):
+        pj.pair_coherence(s, s, FS, 0.0, phase="any")
+    with pytest.raises(ValueError, match="analytic"):
+        pj.pair_coherence(s, s, FS, 0.0, phase="free")
+    assert pj.pair_coherence(s, s, FS, 0.0) == pj.pair_coherence(s, s, FS, 0.0, phase="real")
