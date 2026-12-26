@@ -114,3 +114,8 @@ projection = project_quadratures(data, quadratures, max_shift)
 
 `shift_probability(projection)` gives the probability of every shift, that is the
 arrival time in that detector with its uncertainty, the waveform held fixed.
+
+`wdf.analysis.signal_consistency.band_chi_squared(data, quadratures, rate, bands, shift)`
+compares, band by band of frequency, what the data hold with what the projection
+expects: about its degrees of freedom for noise with or without that waveform,
+larger for a transient of another shape.
