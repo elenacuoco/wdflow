@@ -63,6 +63,45 @@ def test_the_quadratures_span_those_whitened_in_time(m1, m2, spin, f_lower):
         assert np.linalg.norm(basis.T @ q) / np.linalg.norm(q) > 0.999
 
 
+def test_the_scale_and_the_energies_are_added_to_the_same_values():
+    held, size = response(), int(16 * RATE)
+    values = many.TransferFunction(held, size, RAW)
+    same, scale = many.TransferFunction(held, size, RAW, with_scale=True)
+    louder = many.TransferFunction(WhiteningResponse(3.0 * held.response, held.centre, RATE, {}), size, RAW, with_scale=True)
+    assert np.array_equal(values, same) and louder[1] == pytest.approx(3.0 * scale)
+    rng = np.random.default_rng(1)
+    x, q = (torch.tensor(rng.standard_normal(shape), dtype=torch.float32) for shape in ((4, 2, 2000), (4, 2, 2, 2000)))
+    args = x, q, torch.zeros(4, dtype=torch.float64), RATE, 20, 0.01, (300, 1700)
+    short, long = many.pair_projections(*args), many.pair_projections(*args, energies=True)
+    assert short.shape == (4, 8) and torch.equal(long[:, :8], short)
+    for i in range(4):
+        p = [one.project_quadratures(x[i, d].numpy(), q[i, d].numpy(), 20) for d in range(2)]
+        b = one.best_pair_shift(*p, 0.0, RATE, 0.01)
+        c = one.pair_coherence(*(one.shifted_projection(q[i, d].numpy(), p[d], k)[300:1700] for d, k in enumerate((b.first, b.second))), RATE, 0.01)
+        assert long[i, 8:].numpy() == pytest.approx([c.energy_first, c.energy_second], rel=1e-3)
+
+
+@pytest.mark.parametrize("m1, m2, spin", [(30.0, 20.0, 0.5), (4.0, 3.0, 0.0)])
+def test_the_norms_are_those_of_the_same_strain_whitened_in_each_detector(m1, m2, spin):
+    pytest.importorskip("pycbc")
+    from scipy.signal import firwin
+
+    from wdf.mock.waveforms import arrival_index, cbc_polarisations, inspiral_frequency
+
+    # three detectors: other scales, and the last with another band
+    held = [WhiteningResponse(g * firwin(4097, band, fs=RATE, pass_zero=False), 2048, RATE, {})
+            for g, band in ((1.0, [30.0, 700.0]), (0.25, [30.0, 700.0]), (2.0, [90.0, 300.0]))]
+    seconds, size = 7.0, int(32 * RATE)
+    begin = max(16.0, inspiral_frequency((m1 * m2) ** 0.6 / (m1 + m2) ** 0.2, seconds))
+    knots = torch.tensor(many.frequency_knots(m1, m2, spin, spin, begin, RATE / 2, 256, stretch=1.0)[None])
+    made = [many.TransferFunction(r, size, RAW, with_scale=True) for r in held]
+    got = many.template_norms(knots, torch.tensor(np.stack([t for t, _ in made]))[None], torch.tensor([[s for _, s in made]], dtype=torch.float64), RATE, size)[0].numpy()
+    hp, _ = cbc_polarisations(m1, m2, spin, spin, f_lower=16.0, sample_rate=RAW, approximant="IMRPhenomD")
+    norms = np.array([np.linalg.norm(r.whiten(hp, RAW, -arrival_index(hp) / RAW, -seconds, int((seconds + 1) * RATE))) for r in held])
+    assert got[1] / got[0] == pytest.approx(0.25)
+    assert got / got[0] == pytest.approx(norms / norms[0], rel=0.01)
+
+
 def candidates(n, m, size, seed=3):
     """Knots and arrivals of `m` binaries for each of `n` windows, starting
     about where a window of `WINDOW` samples does."""
