@@ -163,6 +163,30 @@ def test_examples_have_the_network_snr_drawn_and_the_noise_under_them():
     assert torch.equal(signal[:, 0].abs().argmax(1), torch.round((1.0 + drawn["shift_s"]) * 64).long())
 
 
+def test_the_common_size_of_the_norms_of_a_source_does_not_change_the_examples():
+    noise, starts = torch.randn(3, 1000, generator=torch.Generator().manual_seed(0)), torch.tensor([100, 300])
+    held = bank()
+
+    # Examples of the same draws from a bank whose norms are multiplied by a factor.
+    # -> windows
+    def windows(factor):
+        scaled = fl.WaveformBank(held.waveforms, held.norms * factor, held.arrivals, held.arrival, held.rate)
+        return fl.draw_examples(noise, starts, scaled, torch.tensor([0, 1]), 50, WINDOW, 50, 1.0, 0.25, (5.0, 50.0),
+                                torch.Generator().manual_seed(1))[0]
+
+    expected = windows(1.0)
+    for power in (-100, -10, 10, 100):
+        assert torch.equal(windows(2.0 ** power), expected)
+    for factor in (1e-31, 1e31):   # their squares are not in the range of single precision
+        assert torch.allclose(windows(factor), expected, atol=1e-4)
+
+
+@pytest.mark.parametrize("norms", [[0.0, 0.0], [float("nan"), 1.0], [float("inf"), 1.0]])
+def test_a_source_without_a_finite_norm_is_refused(norms):
+    with pytest.raises(ValueError, match="the first is 1"):
+        fl.WaveformBank(torch.zeros(2, 2, 40), torch.tensor([[1.0, 0.0], norms]), torch.zeros(2, 2), 10, 64.0)
+
+
 def test_the_examples_refuse_noise_that_does_not_hold_them():
     noise, g = torch.zeros(3, 1000), torch.Generator()
     for starts in (torch.tensor([900]), torch.tensor([-1]), torch.tensor([], dtype=torch.long)):
