@@ -196,6 +196,22 @@ def test_the_examples_refuse_noise_that_does_not_hold_them():
         fl.draw_examples(noise[:2], torch.tensor([0]), bank(), torch.tensor([0]), 4, WINDOW, 1, 1.0, 0.1, (5, 50), g)
 
 
+@pytest.mark.parametrize("inverse", ["passes", "ordered"])
+def test_the_most_probable_draws_come_by_decreasing_density(inverse):
+    model = fl.PosteriorFlow(tiny(), device="cpu")
+    x = np.random.default_rng(2).standard_normal((5, 2, WINDOW))
+    how = dict(samples=40, seed=3, batch=2, inverse=inverse)
+    one, some, draws = model.most_probable(x, **how), model.most_probable(x, **how, count=6), model.draws(x, **how)
+    assert some.shape == (5, 6, 2) and np.array_equal(some[:, 0], one)
+    assert model.most_probable(x[:0], **how, count=6).shape == (0, 6, 2)
+    p = model.flow(model.embed(torch.as_tensor(x, dtype=torch.float32)))     # mean 0 and deviation 1: the draws are the standardised ones
+    with torch.no_grad():
+        kept, every = (p.log_prob(torch.as_tensor(v).permute(1, 0, 2)).numpy() for v in (some, draws))
+    assert kept == pytest.approx(-np.sort(-every, 0)[:6], abs=1e-3)
+    with pytest.raises(ValueError, match="count"):
+        model.most_probable(x, samples=4, count=5)
+
+
 # ------------------------------------------------------------- the ordered inverse
 @pytest.mark.parametrize("parameters, hidden", [(("a", "b"), [32]), (("a", "b", "c", "d", "e"), [40, 24, 40])])
 def test_the_ordered_inverse_gives_the_draws_of_zuko(parameters, hidden):

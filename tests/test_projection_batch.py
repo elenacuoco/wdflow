@@ -61,3 +61,49 @@ def test_the_quadratures_span_those_whitened_in_time(m1, m2, spin, f_lower):
     basis = np.linalg.qr(got.T)[0]
     for q in reference:   # the part of the reference in the span of the two quadratures
         assert np.linalg.norm(basis.T @ q) / np.linalg.norm(q) > 0.999
+
+
+def candidates(n, m, size, seed=3):
+    """Knots and arrivals of `m` binaries for each of `n` windows, starting
+    about where a window of `WINDOW` samples does."""
+    from wdf.mock import component_masses
+    from wdf.mock.waveforms import inspiral_frequency
+
+    rng = np.random.default_rng(seed)
+    knots = np.empty((n, m), object)
+    for i, j in np.ndindex(n, m):
+        chirp, spin = rng.uniform(6.0, 30.0), rng.uniform(-0.5, 0.5)
+        m1, m2 = component_masses(chirp, rng.uniform(1.0, 3.0))
+        knots[i, j] = many.frequency_knots(m1, m2, spin, spin, max(16.0, inspiral_frequency(chirp, ARRIVAL)), RATE / 2, 256, stretch=1.0)
+    first = ARRIVAL + rng.uniform(-0.05, 0.05, (n, m))
+    arrivals = np.stack([first, first + rng.uniform(-0.01, 0.01, (n, m))], -1)
+    transfer = torch.tensor(many.TransferFunction(response(), size, RAW))[None, None].expand(n, 2, -1)
+    return torch.tensor(np.array(knots.tolist())), torch.tensor(arrivals), transfer
+
+
+@pytest.mark.parametrize("shift, lag", [(100, 0.021), (10, 0.021), (0, 0.021)])
+def test_the_energies_of_many_waveforms_are_those_of_their_projections(shift, lag):
+    pytest.importorskip("pycbc")
+    n, m, size = 3, 5, int(16 * RATE)
+    knots, arrivals, transfer = candidates(n, m, size)
+    # the reference: every waveform brought to time, its rise as short as the interpolation allows
+    rows = knots.flatten(0, 1).clone()
+    held = many.whitened_quadratures(torch.where(torch.arange(rows.shape[1]) == 1, rows * (1 + 1e-6), rows), transfer.repeat_interleave(m, 0),
+                                     arrivals.flatten(0, 1), RATE, size, WINDOW)
+    x = torch.randn((n, 2, WINDOW), generator=torch.Generator().manual_seed(0)) * 0.5
+    x = x + 12 * held.unflatten(0, (n, m))[:, 2, :, 0]                       # the third waveform of every window is in the data
+    offset = (arrivals[..., 0] - arrivals[..., 1]).flatten()
+    exact = many.pair_projections(x.repeat_interleave(m, 0), held, offset, RATE, shift, lag, (0, WINDOW))[:, 2].reshape(n, m)
+    got = many.candidate_energies(x, knots, transfer, arrivals, RATE, size, shift, lag).sqrt()
+    assert (exact.gather(1, got.argmax(1)[:, None])[:, 0] > exact.amax(1) - 0.1).all()   # two of the waveforms may be close to each other
+    assert got.double().numpy() == pytest.approx(exact.numpy(), rel=0.05, abs=0.15)
+
+
+def test_the_energies_refuse_a_transform_that_does_not_fit():
+    n, m, size = 1, 1, 4096
+    zeros = torch.zeros
+    args = zeros(n, m, len(many.HEADER) + 32, dtype=torch.float64), zeros(n, 2, size // 2 + 1), zeros(n, m, 2, dtype=torch.float64)
+    with pytest.raises(ValueError, match="transform"):
+        many.candidate_energies(zeros(n, 2, size + 1), *args, RATE, size, 10, 0.02)
+    with pytest.raises(ValueError, match="blocks"):
+        many.candidate_energies(zeros(n, 2, size), *args, RATE, size, 10, 0.02, block=3)

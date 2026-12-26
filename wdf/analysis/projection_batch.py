@@ -12,6 +12,10 @@ frequencies of the transform. Multiplied by the transfer function of the
 whitening (`TransferFunction`) and brought to time once, its real and
 imaginary parts are the two whitened quadratures.
 
+To compare many waveforms on the same window of data (draws of a posterior, a
+grid of templates) `candidate_energies` gives the energy each of them projects
+without bringing any to time, the spectrum of the window computed once.
+
 The waveform starts as pycbc starts a time-domain waveform made from a
 frequency-domain approximant: a half-Kaiser rise from a lower frequency to
 `f_lower`.
@@ -255,6 +259,76 @@ def pair_projections(data, quadratures, offset_s, rate, max_shift, max_lag_s, st
     cc = 2 * x / own.sum(1).clamp_min(1e-12)
     return torch.stack([held[:, 0].sqrt(), held[:, 1].sqrt(), held.sum(1).sqrt(), moves[at[:, 0]] / float(rate),
                         moves[at[:, 1]] / float(rate), torch.sqrt(x * cc), cc, -lags[top] / float(rate)], 1)
+
+
+def candidate_energies(data, knots, transfer, arrivals, rate, size, max_shift, max_lag_s, block=_D["block"]):
+    """The energy of the data of a pair projected on many waveforms, each
+    window of data with its own: what `whitened_quadratures` and
+    `pair_projections` give as the square of the SNR of the two detectors
+    together, faster and approximate, to choose among waveforms.
+
+    The products with a waveform at every shift are the transform of the
+    spectrum of the data times that of the waveform. Only shifts up to
+    `max_shift` are asked, so that spectrum is summed over blocks of
+    frequencies first. The two quadratures are taken orthogonal and of the
+    same norm, that of the whole waveform: a waveform should start where the
+    window does.
+
+    :param data: tensor ``(n, 2, samples)``, whitened, zero where there are none.
+    :param knots: tensor ``(n, m, len(HEADER) + 2 K)`` (float64), rows of
+        `frequency_knots` of the `m` waveforms of every window; the rise
+        before ``f_lower`` is left out.
+    :param transfer: tensor ``(n, 2, size // 2 + 1)``, `TransferFunction` at
+        the frequencies ``k rate / size``.
+    :param arrivals: tensor ``(n, m, 2)`` (float64), s from the first sample
+        of the window to the arrival.
+    :param rate: Hz.
+    :param size: samples of the transform, not less than those of the window.
+    :param max_shift: largest shift, samples.
+    :param max_lag_s: largest delay between the two detectors, s, to the
+        nearest sample.
+    :param block: frequencies summed together: ``block / size * max_shift``
+        well below one, and a power of two.
+    :return: tensor ``(n, m)`` (float32).
+    """
+    if data.shape[-1] > size:
+        raise ValueError(f"the window holds {data.shape[-1]} samples, the transform {size}")
+    header, k, move = len(HEADER), (knots.shape[-1] - len(HEADER)) // 2, int(max_shift)
+    groups = size // 2 // int(block)
+    if 2 * groups * int(block) != size or 2 * move >= 2 * groups:
+        raise ValueError(f"blocks of {block} frequencies do not divide a transform of {size} samples, or leave no room for {move} shifts")
+    n, m = knots.shape[:2]
+    f = torch.arange(size // 2, device=knots.device, dtype=torch.float64) * float(rate) / size
+    log = torch.log(f.clamp_min(float(rate) / size))
+    rows = knots.flatten(0, 1)
+    rise, stop = (rows[:, HEADER.index(name), None] for name in ("f_lower", "stop"))
+    start = rows[:, HEADER.index("start"), None]
+    place = (log - torch.log(start)) / (torch.log(stop) - torch.log(start)) * (k - 1)
+    amplitude = (_interpolated(rows[:, header:header + k], place) * torch.exp(INSPIRAL_AMPLITUDE_POWER * (log - torch.log(rise)))
+                 * ((f >= rise) & (f <= stop))).float().unflatten(0, (n, m))
+    phase = (_interpolated(rows[:, header + k:], place)
+             - _phase(f.clamp_min(float(rate) / size), [rows[:, j, None] for j in range(_MASS, header)], torch.exp, torch.log)).unflatten(0, (n, m))
+    filtered = torch.fft.rfft(data, size)[..., :-1] * transfer[..., :-1].conj()
+    weight = transfer[..., :-1].abs().square()
+    centre = f.unflatten(0, (groups, int(block))).mean(-1)
+    turns = torch.exp(2j * np.pi * centre[0] * torch.arange(-move, move + 1, device=knots.device) / float(rate)).to(torch.complex64)
+    held = []
+    for d in range(2):
+        angle = torch.remainder(2 * np.pi * arrivals[:, :, d, None] * f - phase, 2 * np.pi).float()
+        spectrum = (torch.polar(amplitude, angle) * filtered[:, d, None]).unflatten(-1, (groups, int(block))).sum(-1)
+        series = torch.fft.ifft(spectrum, 2 * groups, norm="forward")
+        series = torch.cat([series[..., -move:], series[..., :move + 1]], -1) if move else series[..., :1]
+        # each quadrature holds half the energy of the complex waveform
+        norm = (amplitude.square() * weight[:, d, None]).sum(-1) * size / 2
+        held.append((series * turns).abs().square() / norm.clamp_min(torch.finfo(torch.float32).tiny)[..., None])
+    first, second = held
+    reach = int(np.floor(max_lag_s * rate + 1e-9))
+    # the best of the second detector within the delay of every shift of the first
+    at = torch.arange(2 * move + 1, device=knots.device) + torch.round((arrivals[..., 0] - arrivals[..., 1]) * float(rate)).long()[..., None]
+    inside = (at >= -reach) & (at <= 2 * move + reach)
+    top = torch.nn.functional.max_pool1d(torch.nn.functional.pad(second, (2 * reach, 2 * reach)), 2 * reach + 1, 1)   # of the shifts -reach ... 2 move + reach
+    total = first + top.gather(-1, (at + reach).clamp(0, top.shape[-1] - 1))
+    return torch.where(inside, total, -torch.inf).amax(-1)
 
 
 def _fast_size(n):
