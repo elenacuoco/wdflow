@@ -373,6 +373,12 @@ wdf.analysis.projection
 .. automodule:: wdf.analysis.projection
    :members:
 
+wdf.analysis.signal_consistency
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.signal_consistency
+   :members:
+
 wdf.analysis.whitening_response
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
