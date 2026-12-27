@@ -20,10 +20,12 @@ from wdf.processes.glitch_subtraction import (
     M4Settings,
     SineGaussianBank,
     bank_frequencies,
+    constant_q_map,
     fit_glitches,
     fit_seeds,
     glitch_seeds,
     matching_pursuit,
+    noise_energy,
     protect_coincident,
     whitened_census,
 )
@@ -228,3 +230,81 @@ def test_the_octaves_reach_down_to_the_census_low():
     assert octave_bands(2048.0, 16.0)[0] == (16.0, 32.0)
     assert octave_bands(2048.0, 16.0)[-1] == (512.0, 1024.0)
     assert octave_bands(2048.0, 20.0)[0] == (20.0, 32.0)
+
+
+# A bank on data already white: unit taps.
+# The frequencies and quality factors are those of the tests below.
+def _white_bank(frequencies, qs):
+    return SineGaussianBank([1.0], 1.0, FS, frequencies, qs=qs)
+
+
+# The columns of a row whose fit lies inside the stretch.
+# They are the ones the noise statistics are defined on.
+def _inside(q_map, row):
+    return q_map.energy[row, q_map.reach[row]:q_map.time.size - q_map.reach[row]]
+
+
+# The energy is exponential with mean 1: its mean over N samples scatters as
+# sqrt(T_c / T), T_c the integral of the squared envelope correlation; the median
+# of a correlated exponential scatters more than the mean, hence its wider limit.
+def test_the_map_has_unit_mean_energy_in_white_noise():
+    seconds = 256
+    white = np.random.default_rng(11).standard_normal(int(seconds * FS))
+    q_map = constant_q_map(white, _white_bank([32.0, 100.0, 400.0], (4.0, 16.0)))
+    assert q_map.snr2.shape == (6, white.size)
+    np.testing.assert_array_equal(q_map.q, [4.0] * 3 + [16.0] * 3)
+    np.testing.assert_array_equal(q_map.frequency, [32.0, 100.0, 400.0] * 2)
+    level = noise_energy(q_map.energy)
+    assert level.shape == (6, 1)
+    for row in range(6):
+        tau = q_map.q[row] / (2 * np.pi * q_map.frequency[row]) / np.sqrt(2)
+        scatter = np.sqrt(np.sqrt(2 * np.pi) * tau / seconds)
+        e = _inside(q_map, row)
+        assert abs(e.mean() - 1.0) < 5 * scatter
+        assert abs(level[row, 0] - 1.0) < 10 * scatter
+
+
+# One atom of the bank, with a phase of its own, without noise and with it.
+# In noise the fitted SNR is the injected one plus a deviate of about unit variance.
+def test_the_map_finds_an_atom_at_its_time_frequency_q_and_snr():
+    bank = _white_bank(np.geomspace(30.0, 500.0, 15), (4.0, 8.0, 16.0))
+    n, at, snr = int(8 * FS), int(3.3 * FS), 20.0
+    k = next(i for i, a in enumerate(bank.atoms) if a["q"] == 8.0 and a["frequency"] > 100.0)
+    atom = bank.atoms[k]
+    wave = (atom["g"] * np.exp(0.7j)).real
+    clean = np.zeros(n)
+    clean[at - atom["half"]:at + atom["half"] + 1] = snr * wave / np.sqrt(np.sum(wave ** 2))
+    q_map = constant_q_map(clean, bank, start=START)
+    row, column = np.unravel_index(np.argmax(q_map.snr2), q_map.snr2.shape)
+    assert (row, column) == (k, at)
+    assert (q_map.q[row], q_map.frequency[row]) == (atom["q"], atom["frequency"])
+    assert q_map.time[column] == pytest.approx(START + at / FS, abs=1e-6)
+    assert np.sqrt(q_map.snr2[row, column]) == pytest.approx(snr, rel=1e-9)
+    noisy = constant_q_map(clean + np.random.default_rng(12).standard_normal(n), bank)
+    assert np.sqrt(noisy.snr2[k, at]) == pytest.approx(snr, abs=5.0)
+
+
+# The level goes with the variance of the data.
+# A loud transient that is short in the stretch leaves it where it was.
+def test_the_noise_energy_follows_the_scale_and_ignores_a_transient():
+    bank = _white_bank([100.0], (8.0,))
+    white = np.random.default_rng(13).standard_normal(int(64 * FS))
+    level = noise_energy(constant_q_map(white, bank).energy)
+    np.testing.assert_allclose(noise_energy(constant_q_map(3.0 * white, bank).energy), 9.0 * level)
+    white[int(30 * FS):int(30.05 * FS)] += 50.0
+    np.testing.assert_allclose(noise_energy(constant_q_map(white, bank).energy), level, rtol=0.02)
+
+
+# The first atom of the pursuit against the maximum of the map over the same centres.
+# The bank whitens coloured noise: the map goes through the doubly whitening kernel.
+def test_the_pursuit_takes_the_largest_value_of_the_map(whitening, bank):
+    x = _noise(14) + _glitch(bank)
+    centre, half_width = START + 70.0, 0.2
+    atoms, _ = matching_pursuit(x, START, bank, centre, half_width, max_atoms=1)
+    q_map = constant_q_map(x, bank, start=START)
+    allowed = np.abs(q_map.time - centre) <= half_width
+    near = q_map.snr2[:, allowed]
+    row, column = np.unravel_index(np.argmax(near), near.shape)
+    assert (atoms[0].q, atoms[0].frequency) == (q_map.q[row], q_map.frequency[row])
+    assert atoms[0].centre == pytest.approx(q_map.time[allowed][column], abs=1e-6)
+    assert atoms[0].snr == pytest.approx(np.sqrt(near[row, column]), rel=1e-6)

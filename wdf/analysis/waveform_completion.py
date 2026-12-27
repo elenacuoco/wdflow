@@ -686,9 +686,7 @@ def masked_pursuit(samples, start, fs, mask, settings, sigma=None):
     :return: tuple -- (model on the piece's samples, list of
         `glitch_subtraction.Atom`, sigma).
     """
-    from scipy.signal import fftconvolve
-
-    from wdf.processes.glitch_subtraction import Atom, SineGaussianBank
+    from wdf.processes.glitch_subtraction import Atom, SineGaussianBank, atom_projection
 
     x = np.asarray(samples, dtype=float)
     if sigma is None:
@@ -711,14 +709,11 @@ def masked_pursuit(samples, start, fs, mask, settings, sigma=None):
             if not ok.any():
                 continue
             half = a["half"]
-            c = fftconvolve(q, a["g"][::-1], mode="same")           # centred on each sample
-            cr, ci = c.real, c.imag
-            gi = a["gram_inv"]
-            snr2 = gi[0, 0] * cr * cr + 2.0 * gi[0, 1] * cr * ci + gi[1, 1] * ci * ci
+            c, snr2 = atom_projection(q, a)                         # centred on each sample
             snr2 = np.where(ok, snr2, -1.0)
             j = int(np.argmax(snr2))
             if snr2[j] > best[0] ** 2 and half < j < n - half - 1:
-                best = (float(np.sqrt(max(snr2[j], 0.0))), (k, j, cr[j], ci[j]))
+                best = (float(np.sqrt(max(snr2[j], 0.0))), (k, j, c[j].real, c[j].imag))
         if best[1] is None or best[0] < settings.stop_snr:
             break
         k, j, cr, ci = best[1]

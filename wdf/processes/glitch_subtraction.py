@@ -60,8 +60,9 @@ Every choice is a run parameter read by `M4Settings.from_parameters`, whose
 defaults are table ``[glitch_subtraction]`` of wdf/config/defaults.toml.
 
 Public API: `M4Settings`, `bank_frequencies`, `Atom`, `SineGaussianBank`,
-`matching_pursuit`, `census_levels`, `glitch_seeds`, `protect_coincident`,
-`whitened_census`, `fit_seeds`, `GlitchModel`, `fit_glitches`. Times are GPS seconds; arrays
+`atom_projection`, `ConstantQMap`, `constant_q_map`, `noise_energy`, `matching_pursuit`,
+`census_levels`, `glitch_seeds`, `protect_coincident`, `whitened_census`, `fit_seeds`,
+`GlitchModel`, `fit_glitches`. Times are GPS seconds; arrays
 are conditioned samples at the stream's own rate unless the name says
 whitened.
 """
@@ -71,6 +72,7 @@ __maintainer__ = "Elena Cuoco"
 __email__ = "elena.cuoco@unibo.it"
 
 from dataclasses import asdict, dataclass
+from typing import NamedTuple
 
 import numpy as np
 from scipy.signal import fftconvolve
@@ -375,6 +377,102 @@ class SineGaussianBank:
         return fftconvolve(np.asarray(samples, dtype=float), self.taps, mode="same") / self.sigma
 
 
+# The projections of a stretch on one atom at every centre, and their squared SNR.
+# The one place where the two-phase fit of an atom is computed.
+def atom_projection(samples, atom, mode="same"):
+    """The two-phase least-squares fit of one atom at every centre.
+
+    :type samples: numpy.ndarray
+    :param samples: the stream the atom is correlated with: the doubly whitened
+        one, which is the whitened stream itself for a bank with unit taps.
+    :type atom: dict
+    :param atom: an element of `SineGaussianBank.atoms`.
+    :type mode: str
+    :param mode: ``"same"``, a centre on every sample, the samples beyond the
+        ends taken as zero; ``"valid"``, only the centres whose atom lies
+        inside `samples`.
+    :return: tuple -- (projections, snr2): the complex projections
+        ``<samples, Re g> + i <samples, Im g>`` and the squared
+        signal-to-noise ratio ``c^T G^-1 c`` of the fit, one value per centre.
+    """
+    c = fftconvolve(samples, atom["g"][::-1], mode=mode)
+    cr, ci = c.real, c.imag
+    gi = atom["gram_inv"]
+    return c, gi[0, 0] * cr * cr + 2.0 * gi[0, 1] * cr * ci + gi[1, 1] * ci * ci
+
+
+class ConstantQMap(NamedTuple):
+    """The squared SNR of every atom of a bank at every sample of a stretch.
+
+    :param snr2: ``(atoms, samples)``, the squared signal-to-noise ratio of the
+        atom centred on the sample, its phase fitted.
+    :param q: quality factor of every row.
+    :param frequency: frequency of every row, Hz.
+    :param time: time of every column, s.
+    :param reach: columns at each end of every row whose fit needs samples
+        beyond the stretch, taken as zero: the atom's half-length plus the
+        half-length of the doubly whitening kernel.
+    """
+
+    snr2: np.ndarray
+    q: np.ndarray
+    frequency: np.ndarray
+    time: np.ndarray
+    reach: np.ndarray
+
+    @property
+    def energy(self):
+        """Half the squared SNR: in white Gaussian noise of unit variance it is
+        exponentially distributed with mean 1."""
+        return 0.5 * self.snr2
+
+
+# The map a pursuit takes its maximum from, over a whole stretch.
+# The rows follow the order of the bank's atoms.
+def constant_q_map(conditioned, bank, start=0.0):
+    """The squared SNR of every atom of a bank centred on every sample.
+
+    A bank with unit taps (``SineGaussianBank([1.0], 1.0, rate, frequencies,
+    qs)``) takes a stream that is already white with unit variance.
+    The map holds ``len(bank.atoms) * len(conditioned)`` values.
+
+    :type conditioned: numpy.ndarray
+    :param conditioned: the conditioned stream, at the bank's rate.
+    :type bank: SineGaussianBank
+    :param bank: the atoms and the whitening.
+    :type start: float
+    :param start: time of the first sample, s.
+    :return: ConstantQMap
+    """
+    x = np.asarray(conditioned, dtype=float)
+    q = fftconvolve(x, bank.kernel, mode="same")
+    snr2 = np.empty((len(bank.atoms), x.size))
+    for row, atom in zip(snr2, bank.atoms):
+        row[:] = atom_projection(q, atom)[1]
+    return ConstantQMap(
+        snr2=snr2,
+        q=np.array([a["q"] for a in bank.atoms]),
+        frequency=np.array([a["frequency"] for a in bank.atoms]),
+        time=start + np.arange(x.size) / bank.rate,
+        reach=np.array([a["half"] for a in bank.atoms]) + (bank.kernel.size - 1) // 2)
+
+
+# The mean energy of the noise in every row of a map, read from the median.
+# A row divided by it has unit mean in noise whose level is not exactly one.
+def noise_energy(energy):
+    """The mean noise energy of every row, robust to transients.
+
+    The energy of a two-phase fit is exponentially distributed in Gaussian
+    noise, whose mean is its median divided by ``ln 2``; a transient that
+    fills a small part of the row hardly moves the median.
+
+    :type energy: numpy.ndarray
+    :param energy: ``(..., samples)``, for example `ConstantQMap.energy`.
+    :return: numpy.ndarray -- ``(..., 1)``, to divide `energy` by.
+    """
+    return np.median(energy, axis=-1, keepdims=True) / np.log(2.0)
+
+
 def matching_pursuit(conditioned, start, bank, centre, half_width,
                      stop_snr=DEFAULT_STOP_SNR, max_atoms=DEFAULT_MAX_ATOMS):
     """Greedy whitened matching pursuit around one seed.
@@ -419,13 +517,10 @@ def matching_pursuit(conditioned, start, bank, centre, half_width,
         for k, a in enumerate(bank.atoms):
             half = a["half"]
             seg = q[lo - half - reach0:hi + half + 1 - reach0]
-            c = fftconvolve(seg, a["g"][::-1], mode="valid")           # centres lo .. hi
-            cr, ci = c.real, c.imag
-            gi = a["gram_inv"]
-            snr2 = gi[0, 0] * cr * cr + 2.0 * gi[0, 1] * cr * ci + gi[1, 1] * ci * ci
+            c, snr2 = atom_projection(seg, a, mode="valid")            # centres lo .. hi
             j = int(np.argmax(snr2))
             if snr2[j] > best[0] ** 2:
-                best = (float(np.sqrt(max(snr2[j], 0.0))), (k, j, cr[j], ci[j]))
+                best = (float(np.sqrt(max(snr2[j], 0.0))), (k, j, c[j].real, c[j].imag))
         if best[1] is None or best[0] < stop_snr:
             break
         k, j, cr, ci = best[1]

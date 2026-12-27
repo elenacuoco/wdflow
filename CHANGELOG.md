@@ -13,6 +13,7 @@ Versions follow [semantic versioning](https://semver.org).
 - `PosteriorFlow.most_probable`: `count`, the draws of largest density of every window instead of the first alone (the random numbers do not change). `projection_batch.candidate_energies`: the energy the data of a pair project on many waveforms per window, fast and approximate, to choose among them.
 - `projection_batch.template_norms`: the norm of a whitened waveform in every detector for the same strain, their relative sensitivity to it; `TransferFunction(with_scale=True)` gives the scale it divides out, `pair_projections(energies=True)` the energies of the two projections. The defaults change nothing.
 - `wdf.analysis.projection.shift_probability`: the probability of every shift of a projection, given the waveform: the arrival time in one detector with its uncertainty.
+- `wdf.processes.glitch_subtraction.constant_q_map`: the squared SNR of every atom of a `SineGaussianBank` centred on every sample of a stretch, with its axes (`ConstantQMap`); `noise_energy`, the mean noise energy of every row, to normalise it. `atom_projection`, the fit of one atom at every centre, is now the one formula of `matching_pursuit` and `waveform_completion.masked_pursuit`, whose results are the same.
 
 ### Fixed
 

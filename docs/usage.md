@@ -114,3 +114,17 @@ projection = project_quadratures(data, quadratures, max_shift)
 
 `shift_probability(projection)` gives the probability of every shift, that is the
 arrival time in that detector with its uncertainty, the waveform held fixed.
+
+A constant-Q map of whitened data, with the sine-Gaussians the pursuits fit:
+
+```python
+from wdf.processes.glitch_subtraction import SineGaussianBank, constant_q_map, noise_energy
+
+bank = SineGaussianBank([1.0], 1.0, rate, frequencies, qs)
+q_map = constant_q_map(data, bank, start)
+energy = q_map.energy / noise_energy(q_map.energy)
+```
+
+Every row is one atom (`q_map.q`, `q_map.frequency`), every column a sample
+(`q_map.time`). The energy has mean 1 in white Gaussian noise; the first and last
+`q_map.reach` samples of a row lack part of the data the atom needs.
