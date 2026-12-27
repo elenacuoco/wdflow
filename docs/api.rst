@@ -5,7 +5,8 @@ Trigger generation (``wdf.config``, ``wdf.processes``, ``wdf.observers``,
 ``wdf.structures``) needs ``py4tsa``. The analysis layer (``wdf.analysis``)
 does not, except ``wdf.analysis.path_search``, ``wdf.analysis.coherent_paths`` and
 the measuring of ``wdf.analysis.whitening_response``. ``wdf.analysis.flow`` needs
-the ``flow`` extra (torch and zuko).
+the ``flow`` extra (torch and zuko). ``wdf.analysis.projection_batch`` needs torch,
+and a waveform library (the ``mock`` extra) for ``frequency_knots``.
 
 Trigger generation
 -------------------
@@ -371,6 +372,12 @@ wdf.analysis.projection
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: wdf.analysis.projection
+   :members:
+
+wdf.analysis.projection_batch
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: wdf.analysis.projection_batch
    :members:
 
 wdf.analysis.signal_consistency

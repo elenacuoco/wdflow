@@ -104,7 +104,7 @@ jobs:
       - name: Run the tests of the flow and of the waveforms
         run: |
           python -c "import wdf.analysis.flow, pycbc.waveform"
-          pytest tests/test_flow.py tests/test_mock_waveforms.py -v
+          pytest tests/test_flow.py tests/test_mock_waveforms.py tests/test_projection_batch.py -v
 
   docs:
     name: Docs build check

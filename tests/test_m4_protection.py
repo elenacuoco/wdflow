@@ -51,7 +51,7 @@ def parameters(ifo, path, outdir):
                       ResamplingFactor=2, LowFrequencyCut=12.0, sampling=FS, file=path,
                       outdir=outdir, ZeroPhaseFilter="truncated", ZeroPhaseDuration=1.0,
                       BandPassFilter="butterworth", GlitchSubtraction=True,
-                      AREstimationOffset=5.0, SearchName="m4")
+                      AREstimationOffset=5.0, ARFitContext=5.0, SearchName="m4")
 
 
 def table(worker, name):
