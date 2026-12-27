@@ -2,25 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
-
-### Added
-
-- `PosteriorFlow.draws` and `most_probable`: `inverse` (`[flow] inverse`, `"passes"` by default). `"ordered"` computes every unit of the flow's networks once: the same random numbers, draws equal up to the rounding of single precision, several times faster.
-- `wdf.analysis.projection_batch`: many aligned-spin binaries whitened and projected on the data of a pair at once, on a torch device (`frequency_knots`, `TransferFunction`, `whitened_quadratures`, `pair_projections`; `[projection_batch]`).
-- `wdf.analysis.skymap.localise_delays`: the sky region from posterior draws of the delays of one or more pairs of detectors (`[skymap] delay_bins`); `delays_closure`: how compatible three delays are with one source.
-- `wdf.analysis.reconstruction`: a series denoised by thresholding overlapping windows in one basis with p4TSA's `WaveletThreshold` (`denoise_window`, `denoise_series`, `window_tiling`).
-- `PosteriorFlow.most_probable`: `count`, the draws of largest density of every window instead of the first alone (the random numbers do not change). `projection_batch.candidate_energies`: the energy the data of a pair project on many waveforms per window, fast and approximate, to choose among them.
-- `projection_batch.template_norms`: the norm of a whitened waveform in every detector for the same strain, their relative sensitivity to it; `TransferFunction(with_scale=True)` gives the scale it divides out, `pair_projections(energies=True)` the energies of the two projections. The defaults change nothing.
-- `wdf.analysis.projection.shift_probability`: the probability of every shift of a projection, given the waveform: the arrival time in one detector with its uncertainty.
-- `wdf.processes.glitch_subtraction.constant_q_map`: the squared SNR of every atom of a `SineGaussianBank` centred on every sample of a stretch, with its axes (`ConstantQMap`); `noise_energy`, the mean noise energy of every row, to normalise it. `atom_projection`, the fit of one atom at every centre, is now the one formula of `matching_pursuit` and `waveform_completion.masked_pursuit`, whose results are the same.
-- `wdf.analysis.signal_consistency`: the chi-squared between frequency bands of a projection, for a waveform of free amplitude and phase (`band_chi_squared`, `equal_power_edges`), and the SNR lowered by it (`reweighted_snr`).
-
-### Fixed
-
-- `draw_examples`: a source whose norms are so small or so large that their squares leave single precision gave windows that are not finite, and the training stopped. Every other example is the same to the bit. `WaveformBank` refuses a source without a finite norm above 0.
-
-## 1.7.0 --- 2026-12-25
+## 1.7.0 --- 2026-12-27
 
 ### Added
 
@@ -31,6 +13,15 @@ Versions follow [semantic versioning](https://semver.org).
 - `wdf.analysis.projection`: whitened data projected on two quadratures, and the coherent quantities of two series.
 - `wdf.processes.frame_stream`: a stretch of a channel decoded once (`DecodedStrain`) and served in blocks with the interface of `FrameIChannel` (`FrameStream`). `DecodeSegment` (`[worker]`, false by default) and the argument `strain` of `segmentProcess` read the segment's strain from the frames once; the triggers are the same.
 - `wdf.mock`: `coa_phase` and `taper_s` of `cbc_polarisations`, `average` of `measured_psd`, `tapered_start`, `cut_start`, `arrival_index` and `inspiral_frequency`.
+- `PosteriorFlow.draws` and `most_probable`: `inverse` (`[flow] inverse`, `"passes"` by default). `"ordered"` computes every unit of the flow's networks once: the same random numbers, draws equal up to the rounding of single precision, several times faster.
+- `wdf.analysis.projection_batch`: many aligned-spin binaries whitened and projected on the data of a pair at once, on a torch device (`frequency_knots`, `TransferFunction`, `whitened_quadratures`, `pair_projections`; `[projection_batch]`).
+- `wdf.analysis.skymap.localise_delays`: the sky region from posterior draws of the delays of one or more pairs of detectors (`[skymap] delay_bins`); `delays_closure`: how compatible three delays are with one source.
+- `wdf.analysis.reconstruction`: a series denoised by thresholding overlapping windows in one basis with p4TSA's `WaveletThreshold` (`denoise_window`, `denoise_series`, `window_tiling`).
+- `PosteriorFlow.most_probable`: `count`, the draws of largest density of every window instead of the first alone (the random numbers do not change). `projection_batch.candidate_energies`: the energy the data of a pair project on many waveforms per window, fast and approximate, to choose among them.
+- `projection_batch.template_norms`: the norm of a whitened waveform in every detector for the same strain, their relative sensitivity to it; `TransferFunction(with_scale=True)` gives the scale it divides out, `pair_projections(energies=True)` the energies of the two projections. The defaults change nothing.
+- `wdf.analysis.projection.shift_probability`: the probability of every shift of a projection, given the waveform: the arrival time in one detector with its uncertainty.
+- `wdf.processes.glitch_subtraction.constant_q_map`: the squared SNR of every atom of a `SineGaussianBank` centred on every sample of a stretch, with its axes (`ConstantQMap`); `noise_energy`, the mean noise energy of every row, to normalise it. `atom_projection`, the fit of one atom at every centre, is now the one formula of `matching_pursuit` and `waveform_completion.masked_pursuit`, whose results are the same.
+- `wdf.analysis.signal_consistency`: the chi-squared between frequency bands of a projection, for a waveform of free amplitude and phase (`band_chi_squared`, `equal_power_edges`), and the SNR lowered by it (`reweighted_snr`).
 
 ### Changed
 
@@ -42,10 +33,15 @@ Versions follow [semantic versioning](https://semver.org).
 - `BandPassDownSampling.response_db` computes the response of a design once (`response_cache`, `[bandpass]`).
 - `gwosc_frame_reader` reads with p4TSA's `FrameIChannel` in place of gwpy (`frame_stream.read_frames`): the same values.
 - `wdf.mock`: `read_strain` and `read_ffl` read with p4TSA's `FrameIChannel` in place of gwpy: the same values. `worker_read_check` compares the reads through the frame index with those of each file.
+- The `pipeline` extra requires `py4tsa >= 4.1.0, < 5`: the bases and the settings above are those of p4TSA 4.1.0.
 
 ### Removed
 
 - `MinFrequency`, the low-frequency cut of the search, and `wdf.processes.wdf.use_min_frequency`. A run that sets the key to a frequency stops with an error; 0 is accepted.
+
+### Fixed
+
+- `draw_examples`: a source whose norms are so small or so large that their squares leave single precision gave windows that are not finite, and the training stopped. Every other example is the same to the bit. `WaveformBank` refuses a source without a finite norm above 0.
 
 ## 1.6.0 --- 2026-12-06
 
